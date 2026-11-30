@@ -1,0 +1,5 @@
+{
+  "version": "4.2.0",
+  "notes": "• Fixed Check/Test Update crash (setQuitOnLastWindowClosed(False) + persistent keyboard hook).\n• Clicking Check/Test Update Banner now opens the Update window and banner immediately.",
+  "download_url": "update_v4_2.pyw"
+}
