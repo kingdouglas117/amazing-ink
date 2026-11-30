@@ -2,13 +2,13 @@ import sys, os, json, math, ctypes, threading, subprocess, urllib.request
 from ctypes import wintypes
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, 
-    QLabel, QFrame, QDialog, QGridLayout, QLineEdit, QMessageBox
+    QLabel, QFrame, QDialog, QGridLayout, QLineEdit, QMessageBox, QFileDialog
 )
 from PyQt6.QtCore import Qt, QPoint, QPointF, QRect, QTimer, pyqtSignal, QObject
 from PyQt6.QtGui import QPainter, QPen, QColor, QPixmap, QFont, QPolygonF
 import keyboard
 
-APP_VERSION = "4.2.0"
+APP_VERSION = "4.3.0"
 
 # Proper 64-bit Windows API definitions for click-through toggling
 user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -39,7 +39,7 @@ DEFAULT_CONFIG = {
         "toggle_hide": "page up",
         "quit_app": "end"
     },
-    "update_manifest_url": "",
+    "update_manifest_url": "https://kingdouglas117.github.io/screendraw/update_manifest.json",
     "dismissed_version": "",
     "pending_update_version": "",
     "pending_update_path": ""
@@ -58,7 +58,7 @@ def load_config():
                     if "binds" in data:
                         cfg["binds"].update(data["binds"])
                     for k in ["update_manifest_url", "dismissed_version", "pending_update_version", "pending_update_path"]:
-                        if k in data:
+                        if k in data and data[k]:
                             cfg[k] = data[k]
         except Exception:
             pass
@@ -127,7 +127,7 @@ class UpdateDialog(QDialog):
         super().__init__(parent_dock)
         self.parent_dock = parent_dock
         self.update_info = update_info
-        self.new_ver = str(update_info.get("version", "4.3.0"))
+        self.new_ver = str(update_info.get("version", "4.4.0"))
         self.notes = str(update_info.get("notes", "Bug fixes, smoother drawing performance, and new tools."))
 
         self.setWindowTitle("Screen Draw - Update Available")
@@ -352,10 +352,8 @@ class SettingsDialog(QDialog):
         self.cfg["binds"] = self.binds.copy()
         self.cfg["update_manifest_url"] = self.url_input.text().strip()
         self.cfg["dismissed_version"] = ""
-        # Update config without touching keyboard hooks
         self.parent_dock.apply_new_config(self.cfg)
         self.hide()
-        # Schedule the update check cleanly after the dialog hides
         QTimer.singleShot(50, lambda: self.parent_dock.check_for_updates(manual_test=True))
 
     def start_listening(self, action_key: str):
@@ -518,6 +516,7 @@ class CanvasOverlay(QWidget):
             Qt.WindowType.Tool
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setMouseTracking(True)
         self.setGeometry(QApplication.primaryScreen().virtualGeometry())
 
         self.pixmap = QPixmap(self.size())
@@ -525,12 +524,14 @@ class CanvasOverlay(QWidget):
         self.history = []
         self.drawing_enabled = True
         self.ink_visible = True
-        self.tool = "pen"  # pen, highlighter, eraser, line, arrow, rect, ellipse, text
+        self.tool = "pen"  # pen, highlighter, eraser, line, arrow, rect, ellipse, text, image
         self.pen_color = QColor("#FF3B30")
         self.pen_width = 5
         self.last_point = None
         self.shape_start = None
         self.shape_current = None
+        self.loaded_image = None
+        self.hover_pos = None
         self.dock_ref = None
 
         self.text_bar = InlineTextBar(self)
@@ -574,6 +575,18 @@ class CanvasOverlay(QWidget):
         self.pixmap.fill(Qt.GlobalColor.transparent)
         self.update()
 
+    def scaled_stamp_pixmap(self) -> QPixmap:
+        """Scales the currently loaded image based on the active S/M/L/XL size button."""
+        if not self.loaded_image or self.loaded_image.isNull():
+            return None
+        size_map = {3: 140, 5: 240, 8: 360, 12: 520}
+        target_max = size_map.get(self.pen_width, 240)
+        return self.loaded_image.scaled(
+            target_max, target_max,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation
+        )
+
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.fillRect(self.rect(), QColor(0, 0, 0, 1))
@@ -581,6 +594,27 @@ class CanvasOverlay(QWidget):
             painter.drawPixmap(0, 0, self.pixmap)
             if self.shape_start and self.shape_current and self.tool in ("line", "arrow", "rect", "ellipse"):
                 self.render_shape(painter, self.tool, self.shape_start, self.shape_current)
+            elif self.tool == "image" and self.loaded_image and not self.loaded_image.isNull():
+                if self.shape_start and self.shape_current:
+                    rect = QRect(self.shape_start, self.shape_current).normalized()
+                    if rect.width() > 15 and rect.height() > 15:
+                        painter.setOpacity(0.85)
+                        painter.drawPixmap(rect, self.loaded_image)
+                        painter.setOpacity(1.0)
+                        painter.setPen(QPen(QColor("#38BDF8"), 2, Qt.PenStyle.DashLine))
+                        painter.drawRect(rect)
+                elif self.hover_pos and self.drawing_enabled:
+                    scaled = self.scaled_stamp_pixmap()
+                    if scaled:
+                        top_left = QPoint(
+                            self.hover_pos.x() - scaled.width() // 2,
+                            self.hover_pos.y() - scaled.height() // 2
+                        )
+                        painter.setOpacity(0.65)
+                        painter.drawPixmap(top_left, scaled)
+                        painter.setOpacity(1.0)
+                        painter.setPen(QPen(QColor("#38BDF8"), 1, Qt.PenStyle.DashLine))
+                        painter.drawRect(QRect(top_left, scaled.size()))
 
     def mousePressEvent(self, event):
         if not self.drawing_enabled or event.button() != Qt.MouseButton.LeftButton:
@@ -594,6 +628,17 @@ class CanvasOverlay(QWidget):
             if self.dock_ref:
                 self.dock_ref.hotkeys_paused = True
             QTimer.singleShot(0, lambda p=pt, gp=global_pt: self.text_bar.popup_at(p, gp, self.pen_color))
+        elif self.tool == "image":
+            if self.text_bar.isVisible():
+                self.text_bar.on_cancel()
+            if not self.loaded_image or self.loaded_image.isNull():
+                if self.dock_ref:
+                    QTimer.singleShot(0, self.dock_ref.choose_or_paste_image)
+                return
+            self.save_undo_state()
+            self.shape_start = pt
+            self.shape_current = pt
+            self.update()
         elif self.tool in ("line", "arrow", "rect", "ellipse"):
             if self.text_bar.isVisible():
                 self.text_bar.on_cancel()
@@ -609,11 +654,18 @@ class CanvasOverlay(QWidget):
             self.draw_segment(self.last_point, self.last_point)
 
     def mouseMoveEvent(self, event):
-        if not self.drawing_enabled or not (event.buttons() & Qt.MouseButton.LeftButton):
+        current_point = event.position().toPoint()
+        self.hover_pos = current_point
+
+        if not self.drawing_enabled:
             return
 
-        current_point = event.position().toPoint()
-        if self.tool in ("line", "arrow", "rect", "ellipse") and self.shape_start:
+        if not (event.buttons() & Qt.MouseButton.LeftButton):
+            if self.tool == "image" and self.loaded_image:
+                self.update()
+            return
+
+        if self.tool in ("line", "arrow", "rect", "ellipse", "image") and self.shape_start:
             self.shape_current = current_point
             self.update()
         elif self.tool in ("pen", "highlighter", "eraser") and self.last_point:
@@ -625,6 +677,26 @@ class CanvasOverlay(QWidget):
             if self.tool in ("line", "arrow", "rect", "ellipse") and self.shape_start and self.shape_current:
                 painter = QPainter(self.pixmap)
                 self.render_shape(painter, self.tool, self.shape_start, self.shape_current)
+                painter.end()
+                self.shape_start = None
+                self.shape_current = None
+                self.update()
+            elif self.tool == "image" and self.shape_start and self.shape_current and self.loaded_image:
+                painter = QPainter(self.pixmap)
+                painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+                rect = QRect(self.shape_start, self.shape_current).normalized()
+                if rect.width() > 15 and rect.height() > 15:
+                    # User dragged a custom box size for the image
+                    painter.drawPixmap(rect, self.loaded_image)
+                else:
+                    # Single click: stamp centered at S / M / L / XL preset size
+                    scaled = self.scaled_stamp_pixmap()
+                    if scaled:
+                        top_left = QPoint(
+                            self.shape_start.x() - scaled.width() // 2,
+                            self.shape_start.y() - scaled.height() // 2
+                        )
+                        painter.drawPixmap(top_left, scaled)
                 painter.end()
                 self.shape_start = None
                 self.shape_current = None
@@ -747,7 +819,6 @@ class FloatingDock(QWidget):
         bridge.quit_app.connect(QApplication.instance().quit)
         bridge.update_found.connect(self.on_update_found)
 
-        # Persistent Settings dialog instance so signals are connected only once
         self.settings_dlg = SettingsDialog(self, self.bridge, self.cfg)
         self.bridge.captured_hotkey.connect(self.settings_dlg.on_hotkey_captured)
 
@@ -842,7 +913,22 @@ class FloatingDock(QWidget):
             shapes_row.addWidget(btn)
         self.card_layout.addLayout(shapes_row)
 
-        # Stroke & Text Thickness Row
+        # Row 3: Image Stamp & Clipboard Paste Tools
+        img_row = QHBoxLayout()
+        img_btn = QPushButton("🖼️ Image Stamp")
+        img_btn.setToolTip("Choose a PNG/JPG/WEBP image, then click or drag on screen to stamp it!")
+        img_btn.clicked.connect(self.activate_image_tool)
+        self.tool_buttons["image"] = img_btn
+
+        clip_btn = QPushButton("📋 From Clipboard")
+        clip_btn.setToolTip("Load a copied image or screenshot from your Windows clipboard to stamp on screen")
+        clip_btn.clicked.connect(self.load_clipboard_image)
+
+        img_row.addWidget(img_btn)
+        img_row.addWidget(clip_btn)
+        self.card_layout.addLayout(img_row)
+
+        # Stroke, Text & Image Stamp Size Row
         size_row = QHBoxLayout()
         size_lbl = QLabel("SIZE:")
         size_lbl.setFixedWidth(32)
@@ -895,6 +981,43 @@ class FloatingDock(QWidget):
         self.card_layout.addLayout(bottom_row)
         root.addWidget(card)
 
+    def activate_image_tool(self):
+        """Prompts for an image file (or switches to the image tool if user picks one)."""
+        self.choose_or_paste_image()
+
+    def choose_or_paste_image(self):
+        if self.canvas.text_bar.isVisible():
+            self.canvas.text_bar.on_cancel()
+        self.hotkeys_paused = True
+        file_path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select Image to Stamp on Screen",
+            os.path.expanduser("~"),
+            "Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp)"
+        )
+        self.hotkeys_paused = False
+        if file_path:
+            pix = QPixmap(file_path)
+            if not pix.isNull():
+                self.canvas.loaded_image = pix
+                self.select_tool("image")
+        elif self.canvas.loaded_image and not self.canvas.loaded_image.isNull():
+            # Keep existing loaded image active if they cancelled the dialog
+            self.select_tool("image")
+
+    def load_clipboard_image(self):
+        """Loads an image or screenshot directly from the Windows clipboard."""
+        if self.canvas.text_bar.isVisible():
+            self.canvas.text_bar.on_cancel()
+        cb = QApplication.clipboard()
+        pix = cb.pixmap()
+        if pix and not pix.isNull():
+            self.canvas.loaded_image = pix
+            self.select_tool("image")
+        else:
+            # If clipboard doesn't have an image, fall back to opening the file picker
+            self.choose_or_paste_image()
+
     def highlight_active_tool(self):
         for t_name, btn in self.tool_buttons.items():
             if t_name == self.canvas.tool:
@@ -912,12 +1035,12 @@ class FloatingDock(QWidget):
     def select_size(self, width_val: int):
         self.canvas.pen_width = width_val
         self.highlight_active_size()
+        self.canvas.update()
 
     def check_for_updates(self, manual_test: bool = False):
         url = self.cfg.get("update_manifest_url", "").strip()
         local_manifest = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "update_manifest.json")
 
-        # Fast-path on main Qt thread for local manifest or built-in manual test (eliminates background thread race!)
         if not url.startswith(("http://", "https://")):
             info = None
             try:
@@ -932,8 +1055,8 @@ class FloatingDock(QWidget):
 
             if not info and manual_test:
                 info = {
-                    "version": "4.3.0",
-                    "notes": "• Fixed Check/Test Update crash by keeping a single persistent keyboard hook\n• Non-modal Update & Settings dialogs.",
+                    "version": "4.4.0",
+                    "notes": "• Added Image Stamp tool (PNG/JPG/WEBP file picker + Clipboard image paste)\n• Click to stamp at S/M/L/XL sizes or drag to resize on screen.",
                     "download_url": ""
                 }
 
@@ -943,25 +1066,24 @@ class FloatingDock(QWidget):
                 if manual_test:
                     if version_tuple(remote_ver) <= version_tuple(APP_VERSION):
                         info = dict(info)
-                        info["version"] = "4.3.0"
+                        info["version"] = "4.4.0"
                     self.on_update_found(info)
                     self.open_update_dialog()
                 elif version_tuple(remote_ver) > version_tuple(APP_VERSION) and remote_ver != dismissed:
                     self.on_update_found(info)
             return
 
-        # Remote HTTP/HTTPS manifest check on background thread
         def worker():
             info = None
             try:
-                req = urllib.request.Request(url, headers={"User-Agent": "ScreenDrawUpdater/4.2"})
+                req = urllib.request.Request(url, headers={"User-Agent": "ScreenDrawUpdater/4.3"})
                 with urllib.request.urlopen(req, timeout=5) as resp:
                     info = json.loads(resp.read().decode("utf-8"))
             except Exception:
                 if manual_test:
                     info = {
-                        "version": "4.3.0",
-                        "notes": "• Fixed Check/Test Update crash by keeping a single persistent keyboard hook\n• Non-modal Update & Settings dialogs.",
+                        "version": "4.4.0",
+                        "notes": "• Added Image Stamp tool (PNG/JPG/WEBP file picker + Clipboard image paste)\n• Click to stamp at S/M/L/XL sizes or drag to resize on screen.",
                         "download_url": ""
                     }
 
@@ -1007,7 +1129,7 @@ class FloatingDock(QWidget):
         self.adjustSize()
 
     def perform_update(self, update_info: dict, apply_immediately: bool, dialog: UpdateDialog):
-        new_ver = str(update_info.get("version", "4.3.0"))
+        new_ver = str(update_info.get("version", "4.4.0"))
         download_url = str(update_info.get("download_url", "")).strip()
         current_script = os.path.abspath(sys.argv[0])
         base_dir = os.path.dirname(current_script)
@@ -1015,7 +1137,7 @@ class FloatingDock(QWidget):
 
         try:
             if download_url.startswith(("http://", "https://")):
-                req = urllib.request.Request(download_url, headers={"User-Agent": "ScreenDrawUpdater/4.2"})
+                req = urllib.request.Request(download_url, headers={"User-Agent": "ScreenDrawUpdater/4.3"})
                 with urllib.request.urlopen(req, timeout=15) as resp:
                     payload = resp.read()
                 with open(STAGED_UPDATE_PYW, "wb") as f:
@@ -1097,8 +1219,6 @@ class FloatingDock(QWidget):
         self.hide_btn.setText(f"👁️ {state_word} ({h_key})")
 
     def start_global_hotkey_listener(self):
-        """Registers a single persistent global key hook once at startup.
-        Never calls unhook_all_hotkeys() again, completely preventing Windows hook thread crashes!"""
         self._active_combo_fired = False
 
         def on_key_event(event):
@@ -1138,10 +1258,6 @@ class FloatingDock(QWidget):
         except Exception:
             pass
 
-    def register_all_hotkeys(self):
-        # Kept as no-op because start_global_hotkey_listener dynamically reads self.binds without unhooking
-        pass
-
     def apply_new_config(self, new_cfg: dict):
         self.cfg = json.loads(json.dumps(new_cfg))
         self.binds = self.cfg["binds"]
@@ -1170,10 +1286,11 @@ class FloatingDock(QWidget):
         self.highlight_active_tool()
         if not self.canvas.drawing_enabled:
             self.toggle_mode()
+        self.canvas.update()
 
     def select_color(self, hex_code: str):
         self.canvas.pen_color = QColor(hex_code)
-        if self.canvas.tool == "eraser":
+        if self.canvas.tool in ("eraser", "image"):
             self.canvas.tool = "pen"
             self.highlight_active_tool()
         if not self.canvas.drawing_enabled:
@@ -1199,7 +1316,6 @@ class FloatingDock(QWidget):
 def main():
     apply_pending_update_on_startup()
     app = QApplication(sys.argv)
-    # Important: prevent Qt from quitting when a child dialog closes while the main dock is a Tool window!
     app.setQuitOnLastWindowClosed(False)
     bridge = HotkeyBridge()
     canvas = CanvasOverlay()

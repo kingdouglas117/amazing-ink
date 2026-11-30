@@ -1,5 +1,5 @@
 {
-  "version": "4.2.0",
-  "notes": "• Connected to live kingdouglas117.github.io update server\n• Crash-free inline Text Stamping, Shapes (Line, Arrow, Box, Circle), and Size controls.",
+  "version": "4.3.0",
+  "notes": "• Added Image Stamp tool (🖼️ Image Stamp file picker + 📋 From Clipboard paste)\n• Click anywhere to stamp images at S/M/L/XL sizes, or click-and-drag to scale an image to any rectangle!",
   "download_url": "https://kingdouglas117.github.io/screendraw/screen_draw.pyw"
 }
