@@ -1,5 +1,5 @@
 {
   "version": "4.2.0",
-  "notes": "• Fixed Check/Test Update crash (setQuitOnLastWindowClosed(False) + persistent keyboard hook).\n• Clicking Check/Test Update Banner now opens the Update window and banner immediately.",
-  "download_url": "update_v4_2.pyw"
+  "notes": "• Connected to live kingdouglas117.github.io update server\n• Crash-free inline Text Stamping, Shapes (Line, Arrow, Box, Circle), and Size controls.",
+  "download_url": "https://kingdouglas117.github.io/screendraw/screen_draw.pyw"
 }
