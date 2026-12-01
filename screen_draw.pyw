@@ -78,7 +78,10 @@ DEFAULT_CONFIG = {
 
 def load_app_icon() -> QIcon:
     """Loads the new high-resolution app icon from the project directory."""
-    icon_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "app_icon.png")
+    if hasattr(sys, '_MEIPASS'):
+        icon_path = os.path.join(sys._MEIPASS, 'app_icon.png')
+    else:
+        icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'app_icon.png')
     if os.path.exists(icon_path):
         return QIcon(icon_path)
     return QIcon()
