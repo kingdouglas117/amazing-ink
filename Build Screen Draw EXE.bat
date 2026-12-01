@@ -9,11 +9,11 @@ echo.
 echo [2/3] Building Screen Draw.exe with PyInstaller...
 :: Added --icon and --add-data
 if exist "screen_draw.pyw" (
-  python -m PyInstaller --noconsole --onefile --name "Screen Draw" --icon "app_icon.ico" --add-data "app_icon.png;." "screen_draw.pyw"
+  python -m PyInstaller --noconsole --onefile --name "Screen Draw" --icon "app_icon.ico" --add-data "app_icon.png;." --add-data "app_icon.ico;." "screen_draw.pyw"
 ) else if exist "screen_draw.py" (
-  python -m PyInstaller --noconsole --onefile --name "Screen Draw" --icon "app_icon.ico" --add-data "app_icon.png;." "screen_draw.py"
+  python -m PyInstaller --noconsole --onefile --name "Screen Draw" --icon "app_icon.ico" --add-data "app_icon.png;." --add-data "app_icon.ico;." "screen_draw.py"
 ) else (
-  python -m PyInstaller --noconsole --onefile --name "Screen Draw" --icon "app_icon.ico" --add-data "app_icon.png;." "screen_draw"
+  python -m PyInstaller --noconsole --onefile --name "Screen Draw" --icon "app_icon.ico" --add-data "app_icon.png;." --add-data "app_icon.ico;." "screen_draw"
 )
 
 echo.

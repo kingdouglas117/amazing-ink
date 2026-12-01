@@ -5,7 +5,7 @@ a = Analysis(
     ['screen_draw.pyw'],
     pathex=[],
     binaries=[],
-    datas=[('app_icon.png', '.')],
+    datas=[('app_icon.png', '.'), ('app_icon.ico', '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

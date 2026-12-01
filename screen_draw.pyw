@@ -10,7 +10,7 @@ import urllib.request
 # Tell Windows to treat Screen Draw as its own standalone taskbar app
 if sys.platform == "win32":
     try:
-        myappid = "kingdouglas117.screendraw.app.4.4.1"
+        myappid = "kingdouglas117.screendraw.app"
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(myappid)
     except Exception:
         pass
@@ -22,7 +22,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QPoint, QPointF, QRect, QTimer, pyqtSignal, QObject, QEvent
 from PyQt6.QtGui import QPainter, QPen, QColor, QPixmap, QFont, QPolygonF, QIcon
 
-APP_VERSION = "4.4.1"
+APP_VERSION = "4.4.2"
 IS_WINDOWS = (os.name == "nt")
 
 # Optional keyboard / pynput imports for cross-platform global hotkeys (Windows + Linux X11/Wayland)
@@ -39,11 +39,24 @@ except Exception:
 if IS_WINDOWS:
     from ctypes import wintypes
     user32 = ctypes.WinDLL("user32", use_last_error=True)
+    shell32 = ctypes.WinDLL("shell32", use_last_error=True)
     GWL_EXSTYLE = -20
     WS_EX_LAYERED = 0x00080000
     WS_EX_TRANSPARENT = 0x00000020
     WS_EX_APPWINDOW = 0x00040000
     WS_EX_TOOLWINDOW = 0x00000080
+    WM_SETICON = 0x0080
+    ICON_SMALL = 0
+    ICON_BIG = 1
+    IMAGE_ICON = 1
+    LR_LOADFROMFILE = 0x00000010
+    LR_DEFAULTSIZE = 0x00000040
+    SM_CXICON = 11
+    SM_CYICON = 12
+    SM_CXSMICON = 49
+    SM_CYSMICON = 50
+    GCLP_HICON = -14
+    GCLP_HICONSM = -34
 
     GetWindowLongPtrW = getattr(user32, "GetWindowLongPtrW", user32.GetWindowLongW)
     GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
@@ -56,6 +69,28 @@ if IS_WINDOWS:
     SetWindowPos = user32.SetWindowPos
     SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
     SetWindowPos.restype = wintypes.BOOL
+
+    SetClassLongPtrW = getattr(user32, "SetClassLongPtrW", user32.SetClassLongW)
+    SetClassLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+    SetClassLongPtrW.restype = ctypes.c_ssize_t
+
+    SendMessageW = user32.SendMessageW
+    SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    SendMessageW.restype = ctypes.c_ssize_t
+
+    LoadImageW = user32.LoadImageW
+    LoadImageW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+    LoadImageW.restype = wintypes.HANDLE
+
+    GetSystemMetrics = user32.GetSystemMetrics
+    GetSystemMetrics.argtypes = [ctypes.c_int]
+    GetSystemMetrics.restype = ctypes.c_int
+
+    ExtractIconExW = shell32.ExtractIconExW
+    ExtractIconExW.argtypes = [wintypes.LPCWSTR, ctypes.c_int, ctypes.POINTER(wintypes.HICON), ctypes.POINTER(wintypes.HICON), wintypes.UINT]
+    ExtractIconExW.restype = wintypes.UINT
+
+    _CACHED_WIN_HICONS = None
 
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".screen_draw_config.json")
 STAGED_UPDATE_PYW = os.path.join(os.path.expanduser("~"), ".screen_draw_staged_update.pyw")
@@ -77,15 +112,72 @@ DEFAULT_CONFIG = {
 }
 
 
+def get_resource_path(filename: str) -> str:
+    """Finds a bundled or local resource file whether running from PyInstaller or source."""
+    candidates = []
+    if hasattr(sys, "_MEIPASS"):
+        candidates.append(os.path.join(sys._MEIPASS, filename))
+    if sys.argv and sys.argv[0]:
+        candidates.append(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), filename))
+    candidates.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), filename))
+    for path in candidates:
+        if os.path.exists(path):
+            return path
+    return ""
+
+
 def load_app_icon() -> QIcon:
-    """Loads the new high-resolution app icon from the project directory."""
-    if hasattr(sys, '_MEIPASS'):
-        icon_path = os.path.join(sys._MEIPASS, 'app_icon.png')
-    else:
-        icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'app_icon.png')
-    if os.path.exists(icon_path):
-        return QIcon(icon_path)
+    """Loads the high-resolution app icon (prefers multi-size .ico on Windows, .png fallback)."""
+    names = ("app_icon.ico", "app_icon.png") if IS_WINDOWS else ("app_icon.png", "app_icon.ico")
+    for name in names:
+        icon_path = get_resource_path(name)
+        if icon_path:
+            icon = QIcon(icon_path)
+            if not icon.isNull():
+                return icon
     return QIcon()
+
+
+def apply_windows_window_icon(hwnd: int):
+    """Explicitly sets native Win32 ICON_BIG and ICON_SMALL on the HWND so unpinned taskbar and Alt+Tab icons always render."""
+    if not IS_WINDOWS or not hwnd:
+        return
+    global _CACHED_WIN_HICONS
+    try:
+        if _CACHED_WIN_HICONS is None:
+            hicon_big = None
+            hicon_small = None
+            ico_path = get_resource_path("app_icon.ico")
+            if ico_path:
+                cx_big = GetSystemMetrics(SM_CXICON) or 32
+                cy_big = GetSystemMetrics(SM_CYICON) or 32
+                cx_sm = GetSystemMetrics(SM_CXSMICON) or 16
+                cy_sm = GetSystemMetrics(SM_CYSMICON) or 16
+                hicon_big = LoadImageW(None, ico_path, IMAGE_ICON, cx_big, cy_big, LR_LOADFROMFILE)
+                if not hicon_big:
+                    hicon_big = LoadImageW(None, ico_path, IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE)
+                hicon_small = LoadImageW(None, ico_path, IMAGE_ICON, cx_sm, cy_sm, LR_LOADFROMFILE)
+            if (not hicon_big or not hicon_small) and getattr(sys, "frozen", False):
+                large_arr = (wintypes.HICON * 1)()
+                small_arr = (wintypes.HICON * 1)()
+                if ExtractIconExW(sys.executable, 0, large_arr, small_arr, 1) > 0:
+                    if not hicon_big and large_arr[0]:
+                        hicon_big = large_arr[0]
+                    if not hicon_small and small_arr[0]:
+                        hicon_small = small_arr[0]
+            if hicon_big or hicon_small:
+                _CACHED_WIN_HICONS = (hicon_big or hicon_small, hicon_small or hicon_big)
+
+        if _CACHED_WIN_HICONS:
+            h_big, h_sm = _CACHED_WIN_HICONS
+            if h_big:
+                SendMessageW(hwnd, WM_SETICON, ICON_BIG, h_big)
+                SetClassLongPtrW(hwnd, GCLP_HICON, h_big)
+            if h_sm:
+                SendMessageW(hwnd, WM_SETICON, ICON_SMALL, h_sm)
+                SetClassLongPtrW(hwnd, GCLP_HICONSM, h_sm)
+    except Exception:
+        pass
 
 
 def load_config():
@@ -917,7 +1009,6 @@ class FloatingDock(QWidget):
         self.pynput_listener = None
 
         self.setWindowTitle("Screen Draw")
-        self.setWindowIcon(load_app_icon())
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint |
             Qt.WindowType.WindowStaysOnTopHint |
@@ -925,6 +1016,7 @@ class FloatingDock(QWidget):
             Qt.WindowType.WindowMinimizeButtonHint |
             Qt.WindowType.WindowSystemMenuHint
         )
+        self.setWindowIcon(load_app_icon())
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.build_ui()
         self.update_button_labels()
@@ -934,6 +1026,7 @@ class FloatingDock(QWidget):
         self.move(60, 120)
         self.show()
         self.enforce_windows_taskbar_presence()
+        QTimer.singleShot(150, self.enforce_windows_taskbar_presence)
 
         bridge.toggle_mode.connect(self.toggle_mode)
         bridge.clear_canvas.connect(self.canvas.clear)
@@ -949,13 +1042,14 @@ class FloatingDock(QWidget):
         QTimer.singleShot(250, lambda: self.check_for_updates(manual_test=False))
 
     def enforce_windows_taskbar_presence(self):
-        """Forces Windows to display this frameless window in the Taskbar and Alt+Tab menu."""
+        """Forces Windows to display this frameless window in the Taskbar and Alt+Tab menu with its proper icon."""
         if IS_WINDOWS:
             try:
                 hwnd = int(self.winId())
                 style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
                 new_style = (style | WS_EX_APPWINDOW) & ~WS_EX_TOOLWINDOW
                 SetWindowLongPtrW(hwnd, GWL_EXSTYLE, new_style)
+                apply_windows_window_icon(hwnd)
                 SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0020)
             except Exception:
                 pass
