@@ -1,8 +1,8 @@
 {
-  "version": "5.0.1",
-  "notes": "• Renamed Screen Draw to Amazing Ink!\n• Native C# / .NET 8 + Avalonia app for Windows, macOS & Linux\n• Klipy GIF Stamp tool with live animated GIF playback + Emoji Stamp tool\n• Automatic in-app self-updater for Windows, macOS, and Linux binaries",
+  "version": "5.0.2",
+  "notes": "• Fixed in-app self-updater when installed in Program Files (automatic UAC elevation + per-user LocalAppData installer)\n• Renamed to Amazing Ink (Windows, macOS & Linux native C#/.NET 8 app)\n• Klipy GIF Stamp tool with live animated GIF playback + Emoji Stamp tool",
   "download_url": "https://kingdouglas117.github.io/screendraw/screen_draw.pyw",
-  "exe_download_url": "https://github.com/kingdouglas117/screendraw/releases/download/v5.0.1/Amazing_Ink_v5.0.1.exe",
-  "mac_download_url": "https://github.com/kingdouglas117/screendraw/releases/download/v5.0.1/Amazing_Ink_v5.0.1_mac_arm64",
-  "linux_download_url": "https://github.com/kingdouglas117/screendraw/releases/download/v5.0.1/Amazing_Ink_v5.0.1_linux_x64"
+  "exe_download_url": "https://github.com/kingdouglas117/screendraw/releases/download/v5.0.2/Amazing_Ink_v5.0.2.exe",
+  "mac_download_url": "https://github.com/kingdouglas117/screendraw/releases/download/v5.0.2/Amazing_Ink_v5.0.2_mac_arm64",
+  "linux_download_url": "https://github.com/kingdouglas117/screendraw/releases/download/v5.0.2/Amazing_Ink_v5.0.2_linux_x64"
 }

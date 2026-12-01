@@ -4,9 +4,10 @@
 
 [Setup]
 AppName=Amazing Ink
-AppVersion=5.0.1
+AppVersion=5.0.2
 SetupIconFile=app_icon.ico
-DefaultDirName={autopf}\Amazing Ink
+PrivilegesRequired=lowest
+DefaultDirName={localappdata}\Programs\Amazing Ink
 DefaultGroupName=Amazing Ink
 OutputDir=Installer_Output
 OutputBaseFilename=Amazing Ink Setup

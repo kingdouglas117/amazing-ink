@@ -137,12 +137,30 @@ public static class UpdateService
         return LaunchSelfSwap(staged, currentExe);
     }
 
+    private static bool CanWriteToDirectory(string dirPath)
+    {
+        try
+        {
+            var probe = Path.Combine(dirPath, $".sd_write_test_{Guid.NewGuid():N}.tmp");
+            File.WriteAllText(probe, "ok");
+            File.Delete(probe);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static bool LaunchSelfSwap(string stagedPath, string targetExePath)
     {
         try
         {
             if (OperatingSystem.IsWindows())
             {
+                var targetDir = Path.GetDirectoryName(targetExePath) ?? "";
+                bool needsElevation = !string.IsNullOrEmpty(targetDir) && !CanWriteToDirectory(targetDir);
+
                 var batPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "_sd_updater.bat");
                 var bat = "@echo off\r\n" +
                           "setlocal\r\n" +
@@ -155,13 +173,28 @@ public static class UpdateService
                           $"start \"\" \"{targetExePath}\"\r\n" +
                           "del \"%~f0\"\r\n";
                 File.WriteAllText(batPath, bat);
-                Process.Start(new ProcessStartInfo
+
+                if (needsElevation)
                 {
-                    FileName = "cmd.exe",
-                    Arguments = $"/c \"{batPath}\"",
-                    CreateNoWindow = true,
-                    UseShellExecute = false
-                });
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "cmd.exe",
+                        Arguments = $"/c \"{batPath}\"",
+                        Verb = "runas",
+                        UseShellExecute = true,
+                        WindowStyle = ProcessWindowStyle.Hidden
+                    });
+                }
+                else
+                {
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "cmd.exe",
+                        Arguments = $"/c \"{batPath}\"",
+                        CreateNoWindow = true,
+                        UseShellExecute = false
+                    });
+                }
                 return true;
             }
             else
