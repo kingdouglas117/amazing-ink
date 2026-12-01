@@ -9,7 +9,7 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <AssemblyName>AmazingInk</AssemblyName>
     <RootNamespace>ScreenDraw</RootNamespace>
-    <Version>5.0.2</Version>
+    <Version>5.0.3</Version>
     <ApplicationIcon>..\app_icon.ico</ApplicationIcon>
   </PropertyGroup>
 

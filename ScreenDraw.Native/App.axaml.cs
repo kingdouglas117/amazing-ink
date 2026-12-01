@@ -8,7 +8,7 @@ namespace ScreenDraw;
 
 public partial class App : Application
 {
-    public const string AppVersion = "5.0.2";
+    public const string AppVersion = "5.0.3";
 
     public override void Initialize()
     {

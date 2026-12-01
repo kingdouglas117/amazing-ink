@@ -1,8 +1,8 @@
 {
-  "version": "5.0.2",
-  "notes": "• Fixed in-app self-updater when installed in Program Files (automatic UAC elevation + per-user LocalAppData installer)\n• Renamed to Amazing Ink (Windows, macOS & Linux native C#/.NET 8 app)\n• Klipy GIF Stamp tool with live animated GIF playback + Emoji Stamp tool",
+  "version": "5.0.3",
+  "notes": "• Compact dock: replaced separate shape & text buttons with a single smart cycle button (Line → Arrow → Box → Circle → Text)\n• Includes Klipy animated GIFs, Emoji Stamp, and UAC-aware auto-updater for Windows, macOS & Linux",
   "download_url": "https://kingdouglas117.github.io/amazing-ink/screen_draw.pyw",
-  "exe_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.2/Amazing_Ink_v5.0.2.exe",
-  "mac_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.2/Amazing_Ink_v5.0.2_mac_arm64",
-  "linux_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.2/Amazing_Ink_v5.0.2_linux_x64"
+  "exe_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.3/Amazing_Ink_v5.0.3.exe",
+  "mac_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.3/Amazing_Ink_v5.0.3_mac_arm64",
+  "linux_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.3/Amazing_Ink_v5.0.3_linux_x64"
 }

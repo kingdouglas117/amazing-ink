@@ -69,23 +69,15 @@
               Foreground="White"
               HorizontalAlignment="Stretch" />
 
-      <!-- Row 1: Freehand & Text -->
+      <!-- Row 1: Freehand & Shape/Text Cycle -->
       <UniformGrid Columns="4">
         <Button x:Name="PenBtn" Content="✏️ Pen" Margin="0,0,3,0" HorizontalAlignment="Stretch" ToolTip.Tip="Freehand Pen" />
         <Button x:Name="HighBtn" Content="🖍️ High" Margin="2,0" HorizontalAlignment="Stretch" ToolTip.Tip="Highlighter" />
-        <Button x:Name="TextBtn" Content="🔤 Text" Margin="2,0" HorizontalAlignment="Stretch" ToolTip.Tip="Click anywhere on screen to type text" />
+        <Button x:Name="ShapeCycleBtn" Content="╱ Line ↻" Margin="2,0" HorizontalAlignment="Stretch" ToolTip.Tip="Cycle shapes &amp; text: Line → Arrow → Box → Circle → Text" />
         <Button x:Name="EraseBtn" Content="🧽 Erase" Margin="3,0,0,0" HorizontalAlignment="Stretch" ToolTip.Tip="Eraser" />
       </UniformGrid>
 
-      <!-- Row 2: Geometric Shapes -->
-      <UniformGrid Columns="4">
-        <Button x:Name="LineBtn" Content="╱ Line" Margin="0,0,3,0" HorizontalAlignment="Stretch" ToolTip.Tip="Straight Line (Drag on screen)" />
-        <Button x:Name="ArrowBtn" Content="↗ Arrow" Margin="2,0" HorizontalAlignment="Stretch" ToolTip.Tip="Arrow Pointer (Drag on screen)" />
-        <Button x:Name="RectBtn" Content="▭ Box" Margin="2,0" HorizontalAlignment="Stretch" ToolTip.Tip="Rectangle / Box (Drag on screen)" />
-        <Button x:Name="EllipseBtn" Content="◯ Circle" Margin="3,0,0,0" HorizontalAlignment="Stretch" ToolTip.Tip="Circle / Ellipse (Drag on screen)" />
-      </UniformGrid>
-
-      <!-- Row 3: Image, Clipboard, Emoji & Klipy GIF -->
+      <!-- Row 2: Image, Clipboard, Emoji & Klipy GIF -->
       <UniformGrid Columns="4">
         <Button x:Name="ImageBtn" Content="🖼️ Image" Margin="0,0,3,0" HorizontalAlignment="Stretch" ToolTip.Tip="Choose an image, then click or drag to stamp" />
         <Button x:Name="ClipBtn" Content="📋 Clip" Margin="2,0" HorizontalAlignment="Stretch" ToolTip.Tip="Paste image from clipboard to stamp" />

@@ -19,6 +19,16 @@ public partial class FloatingDockWindow : Window
     private readonly Dictionary<string, Button> _toolButtons = new();
     private readonly Dictionary<float, Button> _sizeButtons = new();
 
+    private static readonly (string ToolId, string Label, string Description)[] ShapeCycleTools =
+    [
+        ("line", "╱ Line", "Straight Line (Drag on screen)"),
+        ("arrow", "↗ Arrow", "Arrow Pointer (Drag on screen)"),
+        ("rect", "▭ Box", "Rectangle / Box (Drag on screen)"),
+        ("ellipse", "◯ Circle", "Circle / Ellipse (Drag on screen)"),
+        ("text", "🔤 Text", "Click anywhere on screen to type text")
+    ];
+    private int _shapeCycleIndex;
+
     private EmojiPickerWindow? _emojiPicker;
     private GifPickerWindow? _gifPicker;
     private SettingsWindow? _settingsWindow;
@@ -81,24 +91,17 @@ public partial class FloatingDockWindow : Window
     {
         _toolButtons["pen"] = PenBtn;
         _toolButtons["highlighter"] = HighBtn;
-        _toolButtons["text"] = TextBtn;
         _toolButtons["eraser"] = EraseBtn;
-        _toolButtons["line"] = LineBtn;
-        _toolButtons["arrow"] = ArrowBtn;
-        _toolButtons["rect"] = RectBtn;
-        _toolButtons["ellipse"] = EllipseBtn;
         _toolButtons["image"] = ImageBtn;
         _toolButtons["emoji"] = EmojiBtn;
         _toolButtons["gif"] = GifBtn;
 
         PenBtn.Click += (_, _) => SelectTool("pen");
         HighBtn.Click += (_, _) => SelectTool("highlighter");
-        TextBtn.Click += (_, _) => SelectTool("text");
+        ShapeCycleBtn.Click += (_, _) => CycleShapeOrTextTool();
         EraseBtn.Click += (_, _) => SelectTool("eraser");
-        LineBtn.Click += (_, _) => SelectTool("line");
-        ArrowBtn.Click += (_, _) => SelectTool("arrow");
-        RectBtn.Click += (_, _) => SelectTool("rect");
-        EllipseBtn.Click += (_, _) => SelectTool("ellipse");
+
+        UpdateShapeCycleButton();
 
         ImageBtn.Click += async (_, _) => await ChooseImageFileAsync();
         ClipBtn.Click += async (_, _) => await LoadClipboardImageAsync();
@@ -208,11 +211,31 @@ public partial class FloatingDockWindow : Window
             ToggleMode();
     }
 
+    private void CycleShapeOrTextTool()
+    {
+        var currentEntry = ShapeCycleTools[_shapeCycleIndex];
+        if (_canvasWindow.DrawingCanvas.ActiveTool == currentEntry.ToolId)
+        {
+            _shapeCycleIndex = (_shapeCycleIndex + 1) % ShapeCycleTools.Length;
+            currentEntry = ShapeCycleTools[_shapeCycleIndex];
+        }
+        UpdateShapeCycleButton();
+        SelectTool(currentEntry.ToolId);
+    }
+
+    private void UpdateShapeCycleButton()
+    {
+        var entry = ShapeCycleTools[_shapeCycleIndex];
+        ShapeCycleBtn.Content = $"{entry.Label} ↻";
+        ToolTip.SetTip(ShapeCycleBtn, $"{entry.Description} — Click again to cycle: Line → Arrow → Box → Circle → Text");
+    }
+
     private void HighlightActiveTool()
     {
+        string active = _canvasWindow.DrawingCanvas.ActiveTool;
         foreach (var (name, btn) in _toolButtons)
         {
-            if (name == _canvasWindow.DrawingCanvas.ActiveTool)
+            if (name == active)
             {
                 btn.Background = SolidColorBrush.Parse("#0284C7");
                 btn.BorderBrush = SolidColorBrush.Parse("#38BDF8");
@@ -222,6 +245,18 @@ public partial class FloatingDockWindow : Window
                 btn.Background = SolidColorBrush.Parse("#262938");
                 btn.BorderBrush = SolidColorBrush.Parse("#33FFFFFF");
             }
+        }
+
+        bool isShapeOrTextActive = ShapeCycleTools.Any(t => t.ToolId == active);
+        if (isShapeOrTextActive)
+        {
+            ShapeCycleBtn.Background = SolidColorBrush.Parse("#0284C7");
+            ShapeCycleBtn.BorderBrush = SolidColorBrush.Parse("#38BDF8");
+        }
+        else
+        {
+            ShapeCycleBtn.Background = SolidColorBrush.Parse("#262938");
+            ShapeCycleBtn.BorderBrush = SolidColorBrush.Parse("#33FFFFFF");
         }
     }
 
