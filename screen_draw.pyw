@@ -113,7 +113,7 @@ DEFAULT_CONFIG = {
         "toggle_app_hide": "page down",
         "quit_app": "end"
     },
-    "update_manifest_url": "https://kingdouglas117.github.io/screendraw/update_manifest.json",
+    "update_manifest_url": "https://kingdouglas117.github.io/amazing-ink/update_manifest.json",
     "dismissed_version": "",
     "pending_update_version": "",
     "pending_update_path": "",

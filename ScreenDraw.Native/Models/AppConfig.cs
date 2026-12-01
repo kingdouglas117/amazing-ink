@@ -13,7 +13,7 @@ public sealed class AppConfig
     public Dictionary<string, string> Binds { get; set; } = DefaultBinds();
 
     [JsonPropertyName("update_manifest_url")]
-    public string UpdateManifestUrl { get; set; } = "https://kingdouglas117.github.io/screendraw/update_manifest.json";
+    public string UpdateManifestUrl { get; set; } = "https://kingdouglas117.github.io/amazing-ink/update_manifest.json";
 
     [JsonPropertyName("dismissed_version")]
     public string DismissedVersion { get; set; } = "";
@@ -68,7 +68,12 @@ public sealed class AppConfig
                     }
                     cfg.Binds = defaults;
                     if (!string.IsNullOrWhiteSpace(parsed.UpdateManifestUrl))
-                        cfg.UpdateManifestUrl = parsed.UpdateManifestUrl;
+                    {
+                        cfg.UpdateManifestUrl = parsed.UpdateManifestUrl.Replace(
+                            "kingdouglas117.github.io/screendraw/",
+                            "kingdouglas117.github.io/amazing-ink/",
+                            StringComparison.OrdinalIgnoreCase);
+                    }
                     cfg.DismissedVersion = parsed.DismissedVersion ?? "";
                     cfg.PendingUpdateVersion = parsed.PendingUpdateVersion ?? "";
                     cfg.PendingUpdatePath = parsed.PendingUpdatePath ?? "";

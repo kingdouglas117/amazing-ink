@@ -10,7 +10,7 @@ Amazing Ink *(formerly Screen Draw)* is a lightweight, native cross-platform scr
 * **Automatic In-App Updates:** Built-in self-updater for Windows, macOS, and Linux binaries.
 
 ## Download
-Grab the latest release for Windows, macOS (Apple Silicon & Intel), or Linux from the [Releases page](https://github.com/kingdouglas117/screendraw/releases).
+Grab the latest release for Windows, macOS (Apple Silicon & Intel), or Linux from the [Releases page](https://github.com/kingdouglas117/amazing-ink/releases).
 
 ## Building from Source (.NET 8)
 * **Windows:** Run `ScreenDraw.Native\Scripts\build_windows.bat` (and `installer.iss` with Inno Setup for `Amazing Ink Setup.exe`).
