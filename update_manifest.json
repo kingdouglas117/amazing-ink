@@ -1,6 +1,8 @@
-﻿{
-  "version": "4.4.2",
-  "notes": "• Fixed Windows taskbar & Alt+Tab icon when not pinned to the taskbar\n• Added automatic EXE self-updating support for compiled Windows builds\n• Updated application icon across app, EXE, and installer",
+{
+  "version": "5.0.0",
+  "notes": "• Rebuilt as a native C# / .NET 8 + Avalonia app (no Python required!)\n• Added macOS support alongside Windows and Linux\n• New Klipy GIF Stamp tool with live animated GIF playback on screen\n• New Emoji Stamp tool with 32-emoji quick picker + custom emoji input\n• Fixed automatic in-app self-updater for Windows, macOS, and Linux binaries\n• Note for v4.4.2 Windows EXE users: install v5.0.0 once from GitHub Releases to enable automatic future updates.",
   "download_url": "https://kingdouglas117.github.io/screendraw/screen_draw.pyw",
-  "exe_download_url": "https://github.com/kingdouglas117/screendraw/releases/download/v4.4.2/Screen_Draw_v4.4.2.exe"
+  "exe_download_url": "https://github.com/kingdouglas117/screendraw/releases/download/v5.0.0/Screen_Draw_v5.0.0.exe",
+  "mac_download_url": "https://github.com/kingdouglas117/screendraw/releases/download/v5.0.0/Screen_Draw_v5.0.0_mac_arm64",
+  "linux_download_url": "https://github.com/kingdouglas117/screendraw/releases/download/v5.0.0/Screen_Draw_v5.0.0_linux_x64"
 }

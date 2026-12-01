@@ -1,0 +1,45 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ScreenDraw.Views.UpdateWindow"
+        Title="Screen Draw - Update Available"
+        Width="410"
+        Height="255"
+        CanResize="False"
+        Topmost="True"
+        Background="#161822">
+  <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="18">
+    <TextBlock x:Name="HeaderLabel"
+               Grid.Row="0"
+               FontSize="15"
+               FontWeight="Bold"
+               Foreground="#38BDF8" />
+    <TextBlock x:Name="SubLabel"
+               Grid.Row="1"
+               Margin="0,4,0,8"
+               FontSize="11"
+               Foreground="#94A3B8" />
+    <Border Grid.Row="2"
+            Background="#1E2230"
+            BorderBrush="#22FFFFFF"
+            BorderThickness="1"
+            CornerRadius="6"
+            Padding="10">
+      <ScrollViewer>
+        <TextBlock x:Name="NotesLabel"
+                   TextWrapping="Wrap"
+                   Foreground="#CBD5E1"
+                   FontSize="12" />
+      </ScrollViewer>
+    </Border>
+    <TextBlock x:Name="StatusLabel"
+               Grid.Row="3"
+               Margin="0,8,0,6"
+               FontSize="11"
+               Foreground="#FBBF24" />
+    <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <Button x:Name="UpdateNowBtn" Content="⬇️ Update Now" Background="#2563EB" Foreground="White" />
+      <Button x:Name="NextLaunchBtn" Content="🕒 Next Launch" Background="#059669" Foreground="White" />
+      <Button x:Name="DismissBtn" Content="Dismiss" />
+    </StackPanel>
+  </Grid>
+</Window>

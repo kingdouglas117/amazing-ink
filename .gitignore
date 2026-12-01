@@ -1,0 +1,5 @@
+ScreenDraw.Native/bin/
+ScreenDraw.Native/obj/
+ScreenDraw.Native/publish/
+__pycache__/
+*.pyc

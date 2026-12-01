@@ -2,10 +2,14 @@ import sys
 import os
 import json
 import math
+import uuid
 import ctypes
 import threading
 import subprocess
+import webbrowser
 import urllib.request
+import urllib.parse
+import urllib.error
 
 # Tell Windows to treat Screen Draw as its own standalone taskbar app
 if sys.platform == "win32":
@@ -17,12 +21,16 @@ if sys.platform == "win32":
 
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
-    QLabel, QFrame, QDialog, QGridLayout, QLineEdit, QMessageBox, QFileDialog
+    QLabel, QFrame, QDialog, QGridLayout, QLineEdit, QMessageBox,
+    QFileDialog, QScrollArea, QSizePolicy
 )
-from PyQt6.QtCore import Qt, QPoint, QPointF, QRect, QTimer, pyqtSignal, QObject, QEvent
-from PyQt6.QtGui import QPainter, QPen, QColor, QPixmap, QFont, QPolygonF, QIcon
+from PyQt6.QtCore import (
+    Qt, QPoint, QPointF, QRect, QSize, QTimer, pyqtSignal, QObject,
+    QEvent, QBuffer, QByteArray, QIODevice
+)
+from PyQt6.QtGui import QPainter, QPen, QColor, QPixmap, QFont, QPolygonF, QIcon, QMovie
 
-APP_VERSION = "4.4.2"
+APP_VERSION = "4.5.0"
 IS_WINDOWS = (os.name == "nt")
 
 # Optional keyboard / pynput imports for cross-platform global hotkeys (Windows + Linux X11/Wayland)
@@ -108,7 +116,9 @@ DEFAULT_CONFIG = {
     "update_manifest_url": "https://kingdouglas117.github.io/screendraw/update_manifest.json",
     "dismissed_version": "",
     "pending_update_version": "",
-    "pending_update_path": ""
+    "pending_update_path": "",
+    "klipy_api_key": "",
+    "klipy_customer_id": ""
 }
 
 
@@ -191,11 +201,20 @@ def load_config():
                 else:
                     if "binds" in data:
                         cfg["binds"].update(data["binds"])
-                    for k in ["update_manifest_url", "dismissed_version", "pending_update_version", "pending_update_path"]:
+                    for k in [
+                        "update_manifest_url",
+                        "dismissed_version",
+                        "pending_update_version",
+                        "pending_update_path",
+                        "klipy_api_key",
+                        "klipy_customer_id",
+                    ]:
                         if k in data and data[k]:
                             cfg[k] = data[k]
         except Exception:
             pass
+    if not cfg.get("klipy_customer_id"):
+        cfg["klipy_customer_id"] = uuid.uuid4().hex
     return cfg
 
 
@@ -240,12 +259,32 @@ def normalize_pynput_key(key) -> str:
     return ""
 
 
+def launch_windows_exe_swap(staged_exe_path: str, target_exe_path: str):
+    """Launches a hidden helper script to replace the running Windows EXE once it exits and restart it."""
+    bat_helper = os.path.join(os.path.expanduser("~"), "_sd_updater.bat")
+    bat_body = (
+        "@echo off\n"
+        "setlocal\n"
+        "for /L %%i in (1,1,15) do (\n"
+        "  timeout /t 1 /nobreak >nul\n"
+        f'  move /Y "{staged_exe_path}" "{target_exe_path}" >nul 2>&1\n'
+        "  if not errorlevel 1 goto done\n"
+        ")\n"
+        ":done\n"
+        f'start "" "{target_exe_path}"\n'
+        'del "%~f0"\n'
+    )
+    with open(bat_helper, "w", encoding="utf-8") as bf:
+        bf.write(bat_body)
+    subprocess.Popen(["cmd.exe", "/c", bat_helper], creationflags=subprocess.CREATE_NO_WINDOW)
+
+
 def apply_pending_update_on_startup():
     """Checks if an update was queued for 'Update on Next Launch' and applies it before UI loads."""
     cfg = load_config()
     staged_path = cfg.get("pending_update_path", "")
     if staged_path and os.path.exists(staged_path):
-        current_script = os.path.abspath(sys.argv[0])
+        current_script = os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0])
         try:
             cfg["pending_update_path"] = ""
             cfg["pending_update_version"] = ""
@@ -262,10 +301,7 @@ def apply_pending_update_on_startup():
                 sys.exit(0)
             elif getattr(sys, "frozen", False) and IS_WINDOWS:
                 if staged_path.lower().endswith(".exe"):
-                    bat_helper = os.path.join(os.path.expanduser("~"), "_sd_updater.bat")
-                    with open(bat_helper, "w", encoding="utf-8") as bf:
-                        bf.write(f'@echo off\ntimeout /t 1 /nobreak >nul\nmove /Y "{staged_path}" "{current_script}" >nul\nstart "" "{current_script}"\ndel "%~f0"\n')
-                    subprocess.Popen(["cmd.exe", "/c", bat_helper], creationflags=subprocess.CREATE_NO_WINDOW)
+                    launch_windows_exe_swap(staged_path, current_script)
                     sys.exit(0)
         except Exception:
             pass
@@ -405,7 +441,7 @@ class SettingsDialog(QDialog):
             Qt.WindowType.WindowStaysOnTopHint |
             Qt.WindowType.WindowCloseButtonHint
         )
-        self.setFixedSize(400, 445)
+        self.setFixedSize(410, 515)
         self.setStyleSheet("""
             QDialog {
                 background-color: #161822;
@@ -485,6 +521,15 @@ class SettingsDialog(QDialog):
         upd_btn_row.addWidget(check_upd_btn)
         layout.addLayout(upd_btn_row)
 
+        klipy_title = QLabel("Klipy GIF API Key (klipy.com/partner-dashboard):")
+        klipy_title.setStyleSheet("color: #94A3B8; font-size: 11px; font-weight: bold; margin-top: 6px;")
+        layout.addWidget(klipy_title)
+
+        self.klipy_key_input = QLineEdit(self.cfg.get("klipy_api_key", ""))
+        self.klipy_key_input.setEchoMode(QLineEdit.EchoMode.PasswordEchoOnEdit)
+        self.klipy_key_input.setPlaceholderText("Paste your free Klipy Partner API Key...")
+        layout.addWidget(self.klipy_key_input)
+
         layout.addStretch()
 
         bottom_row = QHBoxLayout()
@@ -507,6 +552,7 @@ class SettingsDialog(QDialog):
             btn.setStyleSheet("")
             btn.setText(self.binds.get(k, "").upper())
         self.url_input.setText(self.cfg.get("update_manifest_url", ""))
+        self.klipy_key_input.setText(self.cfg.get("klipy_api_key", ""))
 
     def trigger_update_check(self):
         if self.listening_action:
@@ -600,6 +646,7 @@ class SettingsDialog(QDialog):
         self.parent_dock.hotkeys_paused = False
         self.cfg["binds"] = self.binds.copy()
         self.cfg["update_manifest_url"] = self.url_input.text().strip()
+        self.cfg["klipy_api_key"] = self.klipy_key_input.text().strip()
         self.parent_dock.apply_new_config(self.cfg)
         self.hide()
 
@@ -708,6 +755,744 @@ class InlineTextBar(QWidget):
         self.text_cancelled.emit()
 
 
+DEFAULT_EMOJIS = [
+    "😀", "😂", "😍", "🤔", "🤯", "😎", "🥳", "😢",
+    "😡", "👀", "🙌", "👏", "👍", "👎", "🔥", "💯",
+    "✅", "❌", "⭐", "⚡", "💡", "❗", "❓", "🎯",
+    "📌", "🚀", "❤️", "🎉", "⚠️", "🏆", "💬", "👉",
+]
+
+
+class EmojiPickerPopup(QDialog):
+    """Non-modal floating emoji picker for the Emoji Stamp tool."""
+    emoji_selected = pyqtSignal(str)
+
+    def __init__(self, parent_dock):
+        super().__init__(parent_dock)
+        self.parent_dock = parent_dock
+        self.setWindowTitle("Pick an Emoji")
+        self.setWindowFlags(
+            Qt.WindowType.Dialog |
+            Qt.WindowType.WindowStaysOnTopHint |
+            Qt.WindowType.WindowCloseButtonHint
+        )
+        self.setFixedWidth(330)
+        self.setStyleSheet("""
+            QDialog {
+                background-color: #161822;
+                color: #F1F5F9;
+                font-family: 'Segoe UI', 'Ubuntu', sans-serif;
+            }
+            QLabel {
+                color: #94A3B8;
+                font-size: 11px;
+                font-weight: bold;
+            }
+            QPushButton {
+                background-color: #262938;
+                color: #F8FAFC;
+                border: 1px solid rgba(255, 255, 255, 22);
+                border-radius: 6px;
+                padding: 4px;
+                font-family: 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI', sans-serif;
+                font-size: 18px;
+            }
+            QPushButton:hover {
+                background-color: #363B52;
+                border: 1px solid #38BDF8;
+            }
+            QLineEdit {
+                background-color: #1E2230;
+                color: #F8FAFC;
+                border: 1px solid rgba(255, 255, 255, 30);
+                border-radius: 6px;
+                padding: 5px 8px;
+                font-family: 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI', sans-serif;
+                font-size: 14px;
+            }
+        """)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(8)
+
+        title = QLabel("Click an emoji to stamp on screen (drag to resize):")
+        layout.addWidget(title)
+
+        grid = QGridLayout()
+        grid.setSpacing(5)
+        cols = 8
+        for idx, em in enumerate(DEFAULT_EMOJIS):
+            btn = QPushButton(em)
+            btn.setFixedSize(34, 34)
+            btn.clicked.connect(lambda _, e=em: self.pick_emoji(e))
+            grid.addWidget(btn, idx // cols, idx % cols)
+        layout.addLayout(grid)
+
+        custom_row = QHBoxLayout()
+        custom_row.setSpacing(6)
+        self.custom_input = QLineEdit()
+        self.custom_input.setPlaceholderText("Or paste any emoji (Win + .)...")
+        self.custom_input.returnPressed.connect(self.pick_custom)
+        custom_row.addWidget(self.custom_input)
+
+        use_btn = QPushButton("Use")
+        use_btn.setFixedWidth(54)
+        use_btn.setStyleSheet(
+            "background-color: #2563EB; color: white; font-size: 12px; font-weight: bold; padding: 6px 8px;"
+        )
+        use_btn.clicked.connect(self.pick_custom)
+        custom_row.addWidget(use_btn)
+        layout.addLayout(custom_row)
+
+    def pick_emoji(self, emoji_str: str):
+        if self.parent_dock:
+            self.parent_dock.hotkeys_paused = False
+        self.hide()
+        self.emoji_selected.emit(emoji_str)
+
+    def pick_custom(self):
+        txt = self.custom_input.text().strip()
+        if txt:
+            self.custom_input.clear()
+            self.pick_emoji(txt)
+
+    def show_near_dock(self):
+        if self.parent_dock:
+            self.parent_dock.hotkeys_paused = True
+            dock_geo = self.parent_dock.frameGeometry()
+            self.move(dock_geo.right() + 10, dock_geo.top())
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
+    def closeEvent(self, event):
+        if self.parent_dock:
+            self.parent_dock.hotkeys_paused = False
+        super().closeEvent(event)
+
+
+KLIPY_API_BASE = "https://api.klipy.com"
+KLIPY_DASHBOARD_URL = "https://klipy.com/partner-dashboard"
+
+
+def _extract_klipy_v1_url(file_obj: dict, candidates: tuple) -> str:
+    """Extracts the first available media URL from a Klipy v1 `file` rendition dict."""
+    if not isinstance(file_obj, dict):
+        return ""
+    for tier, fmt in candidates:
+        tier_obj = file_obj.get(tier)
+        if isinstance(tier_obj, dict):
+            fmt_obj = tier_obj.get(fmt)
+            if isinstance(fmt_obj, dict) and fmt_obj.get("url"):
+                return str(fmt_obj["url"])
+            elif isinstance(fmt_obj, str) and fmt_obj.startswith(("http://", "https://")):
+                return fmt_obj
+    return ""
+
+
+def parse_klipy_gif_items(payload: dict) -> list:
+    """Parses GIF search/trending responses from Klipy v1 (and v2 Tenor-compatible fallback)."""
+    items = []
+    if not isinstance(payload, dict):
+        return items
+
+    raw_list = None
+    data_node = payload.get("data")
+    if isinstance(data_node, dict) and isinstance(data_node.get("data"), list):
+        raw_list = data_node["data"]
+    elif isinstance(data_node, list):
+        raw_list = data_node
+    elif isinstance(payload.get("results"), list):
+        raw_list = payload["results"]
+
+    if not raw_list:
+        return items
+
+    preview_tiers = (
+        ("xs", "gif"), ("sm", "gif"), ("md", "gif"),
+        ("xs", "webp"), ("sm", "webp"), ("xs", "jpg"), ("sm", "jpg"), ("hd", "gif")
+    )
+    full_tiers = (
+        ("md", "gif"), ("hd", "gif"), ("sm", "gif"), ("xs", "gif"),
+        ("md", "webp"), ("hd", "webp"), ("sm", "webp")
+    )
+
+    for entry in raw_list:
+        if not isinstance(entry, dict):
+            continue
+        title = str(entry.get("title") or entry.get("content_description") or entry.get("slug") or "Klipy GIF").strip()
+        preview_url = ""
+        full_url = ""
+
+        # Klipy v1 schema: entry["file"][size_tier][format]["url"]
+        file_obj = entry.get("file")
+        if isinstance(file_obj, dict):
+            preview_url = _extract_klipy_v1_url(file_obj, preview_tiers)
+            full_url = _extract_klipy_v1_url(file_obj, full_tiers)
+
+        # Klipy v2 (Tenor-compatible) schema: entry["media_formats"][fmt]["url"]
+        if not full_url and isinstance(entry.get("media_formats"), dict):
+            mf = entry["media_formats"]
+            for k in ("tinygif", "nanogif", "mediumgif", "gif"):
+                if isinstance(mf.get(k), dict) and mf[k].get("url"):
+                    preview_url = str(mf[k]["url"])
+                    break
+            for k in ("mediumgif", "gif", "tinygif", "nanogif"):
+                if isinstance(mf.get(k), dict) and mf[k].get("url"):
+                    full_url = str(mf[k]["url"])
+                    break
+
+        if not preview_url:
+            preview_url = full_url
+        if not full_url:
+            full_url = preview_url
+
+        if full_url:
+            items.append({
+                "id": str(entry.get("id") or entry.get("slug") or len(items)),
+                "title": title,
+                "preview_url": preview_url,
+                "full_url": full_url,
+            })
+
+    return items
+
+
+def fetch_klipy_gifs(api_key: str, query: str = "", customer_id: str = "", page: int = 1, per_page: int = 18) -> list:
+    """Fetches trending or searched GIFs from Klipy API v1 (with v2 fallback)."""
+    key = (api_key or "").strip()
+    if not key:
+        raise ValueError("Missing Klipy API key.")
+
+    cid = (customer_id or "screendraw_user").strip()
+    q = (query or "").strip()
+    encoded_key = urllib.parse.quote(key, safe="")
+
+    params = {"page": str(page), "per_page": str(per_page), "customer_id": cid}
+    if q:
+        params["q"] = q
+        v1_url = f"{KLIPY_API_BASE}/api/v1/{encoded_key}/gifs/search?{urllib.parse.urlencode(params)}"
+    else:
+        v1_url = f"{KLIPY_API_BASE}/api/v1/{encoded_key}/gifs/trending?{urllib.parse.urlencode(params)}"
+
+    headers = {
+        "User-Agent": f"ScreenDraw/{APP_VERSION}",
+        "Accept": "application/json",
+    }
+
+    last_err = None
+    try:
+        req = urllib.request.Request(v1_url, headers=headers)
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        return parse_klipy_gif_items(payload)
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            raise RuntimeError(f"Invalid Klipy API key (HTTP {e.code}). Check your key in Klipy Partner Dashboard.")
+        last_err = e
+    except Exception as e:
+        last_err = e
+
+    # Fallback to Klipy v2 Tenor-compatible endpoint if v1 returned a non-auth HTTP error
+    try:
+        v2_params = {
+            "key": key,
+            "limit": str(per_page),
+            "media_filter": "gif,mediumgif,tinygif,nanogif",
+        }
+        if q:
+            v2_params["q"] = q
+            v2_url = f"{KLIPY_API_BASE}/v2/search?{urllib.parse.urlencode(v2_params)}"
+        else:
+            v2_url = f"{KLIPY_API_BASE}/v2/featured?{urllib.parse.urlencode(v2_params)}"
+        req = urllib.request.Request(v2_url, headers=headers)
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        return parse_klipy_gif_items(payload)
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            raise RuntimeError(f"Invalid Klipy API key (HTTP {e.code}). Check your key in Klipy Partner Dashboard.")
+        raise RuntimeError(f"Klipy request failed (HTTP {e.code}).")
+    except Exception:
+        raise RuntimeError(f"Klipy request failed: {last_err}")
+
+
+def download_url_bytes(url: str, timeout: int = 12) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": f"ScreenDraw/{APP_VERSION}"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
+class GifTileWidget(QFrame):
+    """Clickable animated GIF preview tile used inside GifPickerPopup."""
+    clicked = pyqtSignal(dict)
+
+    def __init__(self, item: dict, tile_w: int = 126, tile_h: int = 96):
+        super().__init__()
+        self.item = item
+        self.tile_w = tile_w
+        self.tile_h = tile_h
+        self._ba = None
+        self._buf = None
+        self._movie = None
+
+        self.setFixedSize(tile_w, tile_h)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip(item.get("title", "Click to stamp this GIF"))
+        self.setStyleSheet("""
+            GifTileWidget {
+                background-color: #1E2230;
+                border: 1px solid rgba(255, 255, 255, 22);
+                border-radius: 8px;
+            }
+            GifTileWidget:hover {
+                border: 2px solid #38BDF8;
+                background-color: #262C3F;
+            }
+        """)
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(3, 3, 3, 3)
+        self.preview_lbl = QLabel("Loading...")
+        self.preview_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.preview_lbl.setStyleSheet("color: #64748B; font-size: 10px; border: none; background: transparent;")
+        lay.addWidget(self.preview_lbl)
+
+    def set_preview_bytes(self, raw_bytes: bytes):
+        self.cleanup_movie()
+        if not raw_bytes:
+            self.preview_lbl.setText("Preview\nunavailable")
+            return
+
+        inner_w = self.tile_w - 8
+        inner_h = self.tile_h - 8
+
+        ba = QByteArray(raw_bytes)
+        buf = QBuffer()
+        buf.setData(ba)
+        buf.open(QIODevice.OpenModeFlag.ReadOnly)
+        movie = QMovie()
+        movie.setDevice(buf)
+        movie.setCacheMode(QMovie.CacheMode.CacheAll)
+
+        if movie.isValid() and movie.frameCount() != 0:
+            movie.jumpToFrame(0)
+            nat_size = movie.currentPixmap().size()
+            if not nat_size.isEmpty():
+                scaled = nat_size.scaled(inner_w, inner_h, Qt.AspectRatioMode.KeepAspectRatio)
+                movie.setScaledSize(scaled)
+            self._ba = ba
+            self._buf = buf
+            self._movie = movie
+            self.preview_lbl.setText("")
+            self.preview_lbl.setMovie(movie)
+            movie.start()
+            return
+
+        buf.close()
+        pix = QPixmap()
+        if pix.loadFromData(raw_bytes) and not pix.isNull():
+            self.preview_lbl.setText("")
+            self.preview_lbl.setPixmap(
+                pix.scaled(inner_w, inner_h, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+            )
+        else:
+            self.preview_lbl.setText("GIF")
+
+    def cleanup_movie(self):
+        if self._movie is not None:
+            try:
+                self._movie.stop()
+                self.preview_lbl.setMovie(None)
+            except Exception:
+                pass
+            self._movie = None
+        if self._buf is not None:
+            try:
+                self._buf.close()
+            except Exception:
+                pass
+            self._buf = None
+        self._ba = None
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit(self.item)
+        super().mousePressEvent(event)
+
+
+class GifPickerPopup(QDialog):
+    """Non-modal floating Klipy GIF search & trending picker for animated GIF stamping."""
+    gif_selected = pyqtSignal(bytes, str)
+    _search_finished = pyqtSignal(int, list, str)
+    _thumb_loaded = pyqtSignal(int, int, bytes)
+    _gif_downloaded = pyqtSignal(int, bytes, str, str)
+
+    def __init__(self, parent_dock):
+        super().__init__(parent_dock)
+        self.parent_dock = parent_dock
+        self._search_seq = 0
+        self._download_seq = 0
+        self._tiles = []
+        self._loaded_once = False
+
+        self.setWindowTitle("Klipy GIFs")
+        self.setWindowFlags(
+            Qt.WindowType.Dialog |
+            Qt.WindowType.WindowStaysOnTopHint |
+            Qt.WindowType.WindowCloseButtonHint
+        )
+        self.resize(436, 470)
+        self.setStyleSheet("""
+            QDialog {
+                background-color: #161822;
+                color: #F1F5F9;
+                font-family: 'Segoe UI', 'Ubuntu', sans-serif;
+            }
+            QLabel {
+                color: #94A3B8;
+                font-size: 11px;
+                font-weight: bold;
+            }
+            QLineEdit {
+                background-color: #1E2230;
+                color: #F8FAFC;
+                border: 1px solid rgba(255, 255, 255, 30);
+                border-radius: 6px;
+                padding: 6px 8px;
+                font-size: 12px;
+            }
+            QPushButton {
+                background-color: #262938;
+                color: #F8FAFC;
+                border: 1px solid rgba(255, 255, 255, 25);
+                border-radius: 6px;
+                padding: 6px 10px;
+                font-size: 12px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: #363B52;
+                border: 1px solid #38BDF8;
+            }
+            QScrollArea {
+                background-color: #12141D;
+                border: 1px solid rgba(255, 255, 255, 20);
+                border-radius: 8px;
+            }
+        """)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 12, 12, 10)
+        layout.setSpacing(8)
+
+        # Top search row
+        search_row = QHBoxLayout()
+        search_row.setSpacing(6)
+
+        self.search_input = QLineEdit()
+        self.search_input.setPlaceholderText("Search Klipy GIFs...")
+        self.search_input.returnPressed.connect(self.on_search_clicked)
+        search_row.addWidget(self.search_input)
+
+        search_btn = QPushButton("Search")
+        search_btn.setStyleSheet("background-color: #2563EB; color: white;")
+        search_btn.clicked.connect(self.on_search_clicked)
+        search_row.addWidget(search_btn)
+
+        trending_btn = QPushButton("🔥")
+        trending_btn.setFixedWidth(34)
+        trending_btn.setToolTip("Load Trending Klipy GIFs")
+        trending_btn.clicked.connect(self.load_trending)
+        search_row.addWidget(trending_btn)
+
+        key_toggle_btn = QPushButton("🔑")
+        key_toggle_btn.setFixedWidth(34)
+        key_toggle_btn.setToolTip("Configure Klipy API Key")
+        key_toggle_btn.clicked.connect(self.toggle_key_bar)
+        search_row.addWidget(key_toggle_btn)
+
+        layout.addLayout(search_row)
+
+        # Inline Klipy API key setup panel (shown when no key is configured or toggled)
+        self.key_panel = QFrame()
+        self.key_panel.setStyleSheet("""
+            QFrame {
+                background-color: #1E2230;
+                border: 1px solid rgba(56, 189, 248, 90);
+                border-radius: 8px;
+            }
+        """)
+        kp_layout = QVBoxLayout(self.key_panel)
+        kp_layout.setContentsMargins(10, 8, 10, 8)
+        kp_layout.setSpacing(6)
+
+        kp_header = QHBoxLayout()
+        kp_lbl = QLabel("Klipy API Key (free from Klipy Partner Dashboard):")
+        kp_lbl.setStyleSheet("color: #E2E8F0; font-size: 11px; border: none;")
+        kp_header.addWidget(kp_lbl)
+
+        get_key_btn = QPushButton("Get Key ↗")
+        get_key_btn.setStyleSheet("background-color: #0284C7; color: white; padding: 3px 8px; font-size: 11px;")
+        get_key_btn.clicked.connect(lambda: webbrowser.open(KLIPY_DASHBOARD_URL))
+        kp_header.addWidget(get_key_btn)
+        kp_layout.addLayout(kp_header)
+
+        kp_input_row = QHBoxLayout()
+        kp_input_row.setSpacing(6)
+        self.key_input = QLineEdit()
+        self.key_input.setEchoMode(QLineEdit.EchoMode.PasswordEchoOnEdit)
+        self.key_input.setPlaceholderText("Paste your Klipy API Key here...")
+        self.key_input.returnPressed.connect(self.save_api_key)
+        kp_input_row.addWidget(self.key_input)
+
+        save_key_btn = QPushButton("Save Key")
+        save_key_btn.setStyleSheet("background-color: #059669; color: white;")
+        save_key_btn.clicked.connect(self.save_api_key)
+        kp_input_row.addWidget(save_key_btn)
+        kp_layout.addLayout(kp_input_row)
+
+        layout.addWidget(self.key_panel)
+
+        # Status line
+        self.status_lbl = QLabel("Click a GIF to stamp it live on screen (drag to resize).")
+        layout.addWidget(self.status_lbl)
+
+        # Scrollable 3-column GIF grid
+        self.scroll_area = QScrollArea()
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+        self.grid_container = QWidget()
+        self.grid_container.setStyleSheet("background-color: #12141D;")
+        self.grid_layout = QGridLayout(self.grid_container)
+        self.grid_layout.setContentsMargins(6, 6, 6, 6)
+        self.grid_layout.setSpacing(6)
+        self.grid_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        self.scroll_area.setWidget(self.grid_container)
+        layout.addWidget(self.scroll_area)
+
+        # Footer attribution
+        footer = QLabel("Powered by KLIPY • Stamped GIFs play live on screen")
+        footer.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        footer.setStyleSheet("color: #64748B; font-size: 10px; font-weight: normal;")
+        layout.addWidget(footer)
+
+        self._search_finished.connect(self._on_search_finished)
+        self._thumb_loaded.connect(self._on_thumb_loaded)
+        self._gif_downloaded.connect(self._on_gif_downloaded)
+
+    def get_api_key(self) -> str:
+        cfg_key = ""
+        if self.parent_dock and hasattr(self.parent_dock, "cfg"):
+            cfg_key = str(self.parent_dock.cfg.get("klipy_api_key", "")).strip()
+        return cfg_key or os.environ.get("KLIPY_API_KEY", "").strip()
+
+    def get_customer_id(self) -> str:
+        if self.parent_dock and hasattr(self.parent_dock, "cfg"):
+            return str(self.parent_dock.cfg.get("klipy_customer_id", "")).strip()
+        return "screendraw_user"
+
+    def toggle_key_bar(self):
+        self.key_input.setText(self.get_api_key())
+        self.key_panel.setVisible(not self.key_panel.isVisible())
+
+    def save_api_key(self):
+        new_key = self.key_input.text().strip()
+        if not new_key:
+            self.status_lbl.setText("Please enter a valid Klipy API key.")
+            return
+        if self.parent_dock and hasattr(self.parent_dock, "cfg"):
+            self.parent_dock.cfg["klipy_api_key"] = new_key
+            save_config(self.parent_dock.cfg)
+        self.key_panel.hide()
+        self.status_lbl.setText("Klipy API key saved! Loading trending GIFs...")
+        self.load_trending()
+
+    def clear_grid(self):
+        for tile in self._tiles:
+            tile.cleanup_movie()
+            tile.deleteLater()
+        self._tiles = []
+        while self.grid_layout.count():
+            child = self.grid_layout.takeAt(0)
+            w = child.widget()
+            if w is not None:
+                w.setParent(None)
+
+    def on_search_clicked(self):
+        q = self.search_input.text().strip()
+        self.run_query(q)
+
+    def load_trending(self):
+        self.search_input.clear()
+        self.run_query("")
+
+    def run_query(self, query: str):
+        api_key = self.get_api_key()
+        if not api_key:
+            self.key_panel.show()
+            self.status_lbl.setText("Enter your free Klipy API key above to browse GIFs.")
+            return
+
+        self._search_seq += 1
+        req_id = self._search_seq
+        cid = self.get_customer_id()
+        self.clear_grid()
+        self.status_lbl.setText(f"Searching Klipy for '{query}'..." if query else "Loading trending Klipy GIFs...")
+
+        def worker():
+            try:
+                items = fetch_klipy_gifs(api_key, query=query, customer_id=cid, page=1, per_page=18)
+                self._search_finished.emit(req_id, items, "")
+            except Exception as e:
+                self._search_finished.emit(req_id, [], str(e))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _on_search_finished(self, req_id: int, items: list, err_msg: str):
+        if req_id != self._search_seq:
+            return
+        if err_msg:
+            self.status_lbl.setText(f"⚠️ {err_msg}")
+            if "401" in err_msg or "403" in err_msg or "key" in err_msg.lower():
+                self.key_panel.show()
+            return
+        if not items:
+            self.status_lbl.setText("No GIFs found. Try another search term!")
+            return
+
+        self._loaded_once = True
+        self.status_lbl.setText(f"Showing {len(items)} Klipy GIFs — click one to stamp on screen:")
+        cols = 3
+        for idx, item in enumerate(items):
+            tile = GifTileWidget(item)
+            tile.clicked.connect(self.on_tile_clicked)
+            self._tiles.append(tile)
+            self.grid_layout.addWidget(tile, idx // cols, idx % cols)
+
+        # Download tile previews in background worker threads (bounded concurrency)
+        def preview_loader():
+            for idx, item in enumerate(items):
+                if req_id != self._search_seq:
+                    return
+                try:
+                    raw = download_url_bytes(item["preview_url"], timeout=10)
+                    self._thumb_loaded.emit(req_id, idx, raw)
+                except Exception:
+                    self._thumb_loaded.emit(req_id, idx, b"")
+
+        threading.Thread(target=preview_loader, daemon=True).start()
+
+    def _on_thumb_loaded(self, req_id: int, idx: int, raw_bytes: bytes):
+        if req_id != self._search_seq or idx < 0 or idx >= len(self._tiles):
+            return
+        self._tiles[idx].set_preview_bytes(raw_bytes)
+
+    def on_tile_clicked(self, item: dict):
+        self._download_seq += 1
+        dl_id = self._download_seq
+        title = item.get("title", "Klipy GIF")
+        url = item.get("full_url") or item.get("preview_url")
+        if not url:
+            return
+        self.status_lbl.setText(f"Downloading '{title[:28]}'...")
+
+        def dl_worker():
+            try:
+                raw = download_url_bytes(url, timeout=15)
+                self._gif_downloaded.emit(dl_id, raw, title, "")
+            except Exception as e:
+                self._gif_downloaded.emit(dl_id, b"", title, str(e))
+
+        threading.Thread(target=dl_worker, daemon=True).start()
+
+    def _on_gif_downloaded(self, dl_id: int, raw_bytes: bytes, title: str, err_msg: str):
+        if dl_id != self._download_seq:
+            return
+        if err_msg or not raw_bytes:
+            self.status_lbl.setText(f"⚠️ Failed to download GIF: {err_msg or 'empty response'}")
+            return
+        if self.parent_dock:
+            self.parent_dock.hotkeys_paused = False
+        self.hide()
+        self.gif_selected.emit(raw_bytes, title)
+
+    def show_near_dock(self):
+        if self.parent_dock:
+            self.parent_dock.hotkeys_paused = True
+            dock_geo = self.parent_dock.frameGeometry()
+            self.move(dock_geo.right() + 10, dock_geo.top())
+        api_key = self.get_api_key()
+        self.key_input.setText(api_key)
+        self.key_panel.setVisible(not bool(api_key))
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        if api_key and not self._loaded_once:
+            self.load_trending()
+        elif not api_key:
+            self.status_lbl.setText("Enter your free Klipy API key above to browse GIFs.")
+
+    def closeEvent(self, event):
+        if self.parent_dock:
+            self.parent_dock.hotkeys_paused = False
+        super().closeEvent(event)
+
+
+class AnimatedGifStamp:
+    """Live animated GIF instance rendered onto CanvasOverlay via QMovie."""
+    def __init__(self, rect: QRect, raw_bytes: bytes, on_frame_cb=None):
+        self.rect = QRect(rect)
+        self.raw_bytes = raw_bytes
+        self._ba = QByteArray(raw_bytes)
+        self._buf = QBuffer()
+        self._buf.setData(self._ba)
+        self._buf.open(QIODevice.OpenModeFlag.ReadOnly)
+        self._movie = QMovie()
+        self._movie.setDevice(self._buf)
+        self._movie.setCacheMode(QMovie.CacheMode.CacheAll)
+        self._fallback_pix = QPixmap()
+        self._is_animated = False
+
+        if self._movie.isValid() and self._movie.frameCount() != 0:
+            self._is_animated = True
+            self._movie.jumpToFrame(0)
+            if on_frame_cb is not None:
+                self._movie.frameChanged.connect(lambda _idx: on_frame_cb())
+            self._movie.start()
+        else:
+            self._buf.close()
+            self._fallback_pix.loadFromData(raw_bytes)
+
+    def current_pixmap(self) -> QPixmap:
+        if self._is_animated and self._movie is not None:
+            return self._movie.currentPixmap()
+        return self._fallback_pix
+
+    def natural_size(self) -> QSize:
+        pix = self.current_pixmap()
+        if pix and not pix.isNull():
+            return pix.size()
+        return QSize(240, 240)
+
+    def stop(self):
+        if self._movie is not None:
+            try:
+                self._movie.stop()
+            except Exception:
+                pass
+            self._movie = None
+        if self._buf is not None:
+            try:
+                self._buf.close()
+            except Exception:
+                pass
+            self._buf = None
+        self._ba = None
+
+
 class CanvasOverlay(QWidget):
     def __init__(self):
         super().__init__()
@@ -733,6 +1518,10 @@ class CanvasOverlay(QWidget):
         self.shape_start = None
         self.shape_current = None
         self.loaded_image = None
+        self.loaded_gif_bytes = None
+        self.loaded_gif_preview = None
+        self.gif_stamps = []
+        self.selected_emoji = "😀"
         self.hover_pos = None
         self.dock_ref = None
 
@@ -770,19 +1559,49 @@ class CanvasOverlay(QWidget):
                 self.show()
             self.update()
 
+    def _clear_gif_stamps(self):
+        for stamp in self.gif_stamps:
+            stamp.stop()
+        self.gif_stamps = []
+
+    def set_loaded_gif(self, raw_bytes: bytes):
+        if self.loaded_gif_preview is not None:
+            self.loaded_gif_preview.stop()
+            self.loaded_gif_preview = None
+        self.loaded_gif_bytes = raw_bytes
+        if raw_bytes:
+            self.loaded_gif_preview = AnimatedGifStamp(QRect(0, 0, 240, 240), raw_bytes, self.update)
+        self.update()
+
+    def scaled_gif_size(self) -> QSize:
+        if not self.loaded_gif_preview:
+            return QSize(240, 240)
+        size_map = {3: 140, 5: 240, 8: 360, 12: 520}
+        target_max = size_map.get(self.pen_width, 240)
+        nat = self.loaded_gif_preview.natural_size()
+        if nat.isEmpty():
+            return QSize(target_max, target_max)
+        return nat.scaled(target_max, target_max, Qt.AspectRatioMode.KeepAspectRatio)
+
     def save_undo_state(self):
         if len(self.history) >= 20:
             self.history.pop(0)
-        self.history.append(self.pixmap.copy())
+        stamps_snapshot = [(QRect(s.rect), s.raw_bytes) for s in self.gif_stamps]
+        self.history.append((self.pixmap.copy(), stamps_snapshot))
 
     def undo(self):
         if self.history:
-            self.pixmap = self.history.pop()
+            prev_pix, prev_stamps = self.history.pop()
+            self.pixmap = prev_pix
+            self._clear_gif_stamps()
+            for rect, raw_bytes in prev_stamps:
+                self.gif_stamps.append(AnimatedGifStamp(rect, raw_bytes, self.update))
             self.update()
 
     def clear(self):
         self.save_undo_state()
         self.pixmap.fill(Qt.GlobalColor.transparent)
+        self._clear_gif_stamps()
         self.update()
 
     def scaled_stamp_pixmap(self) -> QPixmap:
@@ -796,12 +1615,32 @@ class CanvasOverlay(QWidget):
             Qt.TransformationMode.SmoothTransformation
         )
 
+    def emoji_pixel_size(self) -> int:
+        size_map = {3: 40, 5: 64, 8: 96, 12: 144}
+        return size_map.get(self.pen_width, 64)
+
+    def render_emoji(self, painter: QPainter, emoji_str: str, target_rect: QRect):
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        px_size = max(16, int(min(target_rect.width(), target_rect.height()) * 0.78))
+        font = QFont("Segoe UI Emoji" if IS_WINDOWS else "Noto Color Emoji")
+        font.setPixelSize(px_size)
+        painter.setFont(font)
+        painter.setPen(QColor("#FFFFFF"))
+        painter.drawText(target_rect, Qt.AlignmentFlag.AlignCenter, emoji_str)
+
     def paintEvent(self, event):
         painter = QPainter(self)
         bg_alpha = 1 if (IS_WINDOWS or self.drawing_enabled) else 0
         painter.fillRect(self.rect(), QColor(0, 0, 0, bg_alpha))
         if self.ink_visible:
             painter.drawPixmap(0, 0, self.pixmap)
+            if self.gif_stamps:
+                painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+                for stamp in self.gif_stamps:
+                    frame_pix = stamp.current_pixmap()
+                    if frame_pix and not frame_pix.isNull():
+                        painter.drawPixmap(stamp.rect, frame_pix)
             if self.shape_start and self.shape_current and self.tool in ("line", "arrow", "rect", "ellipse"):
                 self.render_shape(painter, self.tool, self.shape_start, self.shape_current)
             elif self.tool == "image" and self.loaded_image and not self.loaded_image.isNull():
@@ -825,6 +1664,53 @@ class CanvasOverlay(QWidget):
                         painter.setOpacity(1.0)
                         painter.setPen(QPen(QColor("#38BDF8"), 1, Qt.PenStyle.DashLine))
                         painter.drawRect(QRect(top_left, scaled.size()))
+            elif self.tool == "gif" and self.loaded_gif_preview:
+                preview_pix = self.loaded_gif_preview.current_pixmap()
+                if preview_pix and not preview_pix.isNull():
+                    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+                    if self.shape_start and self.shape_current:
+                        rect = QRect(self.shape_start, self.shape_current).normalized()
+                        if rect.width() > 20 and rect.height() > 20:
+                            painter.setOpacity(0.85)
+                            painter.drawPixmap(rect, preview_pix)
+                            painter.setOpacity(1.0)
+                            painter.setPen(QPen(QColor("#38BDF8"), 2, Qt.PenStyle.DashLine))
+                            painter.drawRect(rect)
+                    elif self.hover_pos and self.drawing_enabled:
+                        sz = self.scaled_gif_size()
+                        rect = QRect(
+                            self.hover_pos.x() - sz.width() // 2,
+                            self.hover_pos.y() - sz.height() // 2,
+                            sz.width(),
+                            sz.height()
+                        )
+                        painter.setOpacity(0.65)
+                        painter.drawPixmap(rect, preview_pix)
+                        painter.setOpacity(1.0)
+                        painter.setPen(QPen(QColor("#38BDF8"), 1, Qt.PenStyle.DashLine))
+                        painter.drawRect(rect)
+            elif self.tool == "emoji" and self.selected_emoji:
+                if self.shape_start and self.shape_current:
+                    rect = QRect(self.shape_start, self.shape_current).normalized()
+                    if rect.width() > 20 and rect.height() > 20:
+                        painter.setOpacity(0.85)
+                        self.render_emoji(painter, self.selected_emoji, rect)
+                        painter.setOpacity(1.0)
+                        painter.setPen(QPen(QColor("#38BDF8"), 2, Qt.PenStyle.DashLine))
+                        painter.drawRect(rect)
+                elif self.hover_pos and self.drawing_enabled:
+                    box = self.emoji_pixel_size()
+                    rect = QRect(
+                        self.hover_pos.x() - box // 2,
+                        self.hover_pos.y() - box // 2,
+                        box,
+                        box
+                    )
+                    painter.setOpacity(0.65)
+                    self.render_emoji(painter, self.selected_emoji, rect)
+                    painter.setOpacity(1.0)
+                    painter.setPen(QPen(QColor("#38BDF8"), 1, Qt.PenStyle.DashLine))
+                    painter.drawRect(rect)
 
     def mousePressEvent(self, event):
         if not self.drawing_enabled or event.button() != Qt.MouseButton.LeftButton:
@@ -844,6 +1730,28 @@ class CanvasOverlay(QWidget):
             if not self.loaded_image or self.loaded_image.isNull():
                 if self.dock_ref:
                     QTimer.singleShot(0, self.dock_ref.choose_or_paste_image)
+                return
+            self.save_undo_state()
+            self.shape_start = pt
+            self.shape_current = pt
+            self.update()
+        elif self.tool == "gif":
+            if self.text_bar.isVisible():
+                self.text_bar.on_cancel()
+            if not self.loaded_gif_bytes:
+                if self.dock_ref:
+                    QTimer.singleShot(0, self.dock_ref.open_gif_picker)
+                return
+            self.save_undo_state()
+            self.shape_start = pt
+            self.shape_current = pt
+            self.update()
+        elif self.tool == "emoji":
+            if self.text_bar.isVisible():
+                self.text_bar.on_cancel()
+            if not self.selected_emoji:
+                if self.dock_ref:
+                    QTimer.singleShot(0, self.dock_ref.open_emoji_picker)
                 return
             self.save_undo_state()
             self.shape_start = pt
@@ -871,11 +1779,15 @@ class CanvasOverlay(QWidget):
             return
 
         if not (event.buttons() & Qt.MouseButton.LeftButton):
-            if self.tool == "image" and self.loaded_image:
+            if (
+                (self.tool == "image" and self.loaded_image)
+                or (self.tool == "emoji" and self.selected_emoji)
+                or (self.tool == "gif" and self.loaded_gif_preview)
+            ):
                 self.update()
             return
 
-        if self.tool in ("line", "arrow", "rect", "ellipse", "image") and self.shape_start:
+        if self.tool in ("line", "arrow", "rect", "ellipse", "image", "emoji", "gif") and self.shape_start:
             self.shape_current = current_point
             self.update()
         elif self.tool in ("pen", "highlighter", "eraser") and self.last_point:
@@ -905,6 +1817,40 @@ class CanvasOverlay(QWidget):
                             self.shape_start.y() - scaled.height() // 2
                         )
                         painter.drawPixmap(top_left, scaled)
+                painter.end()
+                self.shape_start = None
+                self.shape_current = None
+                self.update()
+            elif self.tool == "gif" and self.shape_start and self.shape_current and self.loaded_gif_bytes:
+                rect = QRect(self.shape_start, self.shape_current).normalized()
+                if rect.width() > 20 and rect.height() > 20:
+                    stamp_rect = rect
+                else:
+                    sz = self.scaled_gif_size()
+                    stamp_rect = QRect(
+                        self.shape_start.x() - sz.width() // 2,
+                        self.shape_start.y() - sz.height() // 2,
+                        sz.width(),
+                        sz.height()
+                    )
+                self.gif_stamps.append(AnimatedGifStamp(stamp_rect, self.loaded_gif_bytes, self.update))
+                self.shape_start = None
+                self.shape_current = None
+                self.update()
+            elif self.tool == "emoji" and self.shape_start and self.shape_current and self.selected_emoji:
+                painter = QPainter(self.pixmap)
+                rect = QRect(self.shape_start, self.shape_current).normalized()
+                if rect.width() > 20 and rect.height() > 20:
+                    self.render_emoji(painter, self.selected_emoji, rect)
+                else:
+                    box = self.emoji_pixel_size()
+                    stamp_rect = QRect(
+                        self.shape_start.x() - box // 2,
+                        self.shape_start.y() - box // 2,
+                        box,
+                        box
+                    )
+                    self.render_emoji(painter, self.selected_emoji, stamp_rect)
                 painter.end()
                 self.shape_start = None
                 self.shape_current = None
@@ -1006,6 +1952,8 @@ class FloatingDock(QWidget):
         self.size_buttons = {}
         self.settings_dlg = None
         self.update_dlg = None
+        self.emoji_picker = None
+        self.gif_picker = None
         self.pynput_listener = None
 
         self.setWindowTitle("Screen Draw")
@@ -1062,6 +2010,10 @@ class FloatingDock(QWidget):
                 self.canvas.text_bar.on_cancel()
             if self.settings_dlg and self.settings_dlg.isVisible():
                 self.settings_dlg.hide()
+            if self.emoji_picker and self.emoji_picker.isVisible():
+                self.emoji_picker.hide()
+            if self.gif_picker and self.gif_picker.isVisible():
+                self.gif_picker.hide()
             self.canvas.hide()
             self.showMinimized()
         else:
@@ -1174,19 +2126,31 @@ class FloatingDock(QWidget):
             shapes_row.addWidget(btn)
         self.card_layout.addLayout(shapes_row)
 
-        # Row 3: Image Stamp & Clipboard Paste Tools
+        # Row 3: Image Stamp, Clipboard Paste, Emoji Stamp & Klipy GIF Tools
         img_row = QHBoxLayout()
-        img_btn = QPushButton("🖼️ Image Stamp")
+        img_btn = QPushButton("🖼️ Image")
         img_btn.setToolTip("Choose a PNG/JPG/WEBP image, then click or drag on screen to stamp it!")
         img_btn.clicked.connect(self.activate_image_tool)
         self.tool_buttons["image"] = img_btn
 
-        clip_btn = QPushButton("📋 From Clipboard")
+        clip_btn = QPushButton("📋 Clipboard")
         clip_btn.setToolTip("Load a copied image or screenshot from your clipboard to stamp on screen")
         clip_btn.clicked.connect(self.load_clipboard_image)
 
+        self.emoji_btn = QPushButton("😀 Emoji")
+        self.emoji_btn.setToolTip("Pick an emoji, then click or drag on screen to stamp it!")
+        self.emoji_btn.clicked.connect(self.open_emoji_picker)
+        self.tool_buttons["emoji"] = self.emoji_btn
+
+        self.gif_btn = QPushButton("🎞️ GIF")
+        self.gif_btn.setToolTip("Search & pick animated GIFs from Klipy, then click or drag on screen to stamp!")
+        self.gif_btn.clicked.connect(self.open_gif_picker)
+        self.tool_buttons["gif"] = self.gif_btn
+
         img_row.addWidget(img_btn)
         img_row.addWidget(clip_btn)
+        img_row.addWidget(self.emoji_btn)
+        img_row.addWidget(self.gif_btn)
         self.card_layout.addLayout(img_row)
 
         # Stroke, Text & Image Stamp Size Row
@@ -1281,6 +2245,42 @@ class FloatingDock(QWidget):
         else:
             self.choose_or_paste_image()
 
+    def open_emoji_picker(self):
+        if self.canvas.text_bar.isVisible():
+            self.canvas.text_bar.on_cancel()
+        if self.emoji_picker is None:
+            self.emoji_picker = EmojiPickerPopup(self)
+            self.emoji_picker.emoji_selected.connect(self.on_emoji_selected)
+        if self.emoji_picker.isVisible():
+            self.emoji_picker.hide()
+            self.hotkeys_paused = False
+        else:
+            self.emoji_picker.show_near_dock()
+
+    def on_emoji_selected(self, emoji_str: str):
+        self.canvas.selected_emoji = emoji_str
+        self.emoji_btn.setText(f"{emoji_str} Emoji")
+        self.select_tool("emoji")
+
+    def open_gif_picker(self):
+        if self.canvas.text_bar.isVisible():
+            self.canvas.text_bar.on_cancel()
+        if self.emoji_picker and self.emoji_picker.isVisible():
+            self.emoji_picker.hide()
+        if self.gif_picker is None:
+            self.gif_picker = GifPickerPopup(self)
+            self.gif_picker.gif_selected.connect(self.on_gif_selected)
+        if self.gif_picker.isVisible():
+            self.gif_picker.hide()
+            self.hotkeys_paused = False
+        else:
+            self.gif_picker.show_near_dock()
+
+    def on_gif_selected(self, raw_bytes: bytes, title: str):
+        self.canvas.set_loaded_gif(raw_bytes)
+        self.gif_btn.setToolTip(f"Active Klipy GIF: {title}\nClick or drag on screen to stamp!")
+        self.select_tool("gif")
+
     def highlight_active_tool(self):
         for t_name, btn in self.tool_buttons.items():
             if t_name == self.canvas.tool:
@@ -1339,9 +2339,9 @@ class FloatingDock(QWidget):
         def worker():
             info = None
             try:
-                req = urllib.request.Request(url, headers={"User-Agent": "ScreenDrawUpdater/4.4"})
+                req = urllib.request.Request(url, headers={"User-Agent": f"ScreenDrawUpdater/{APP_VERSION}"})
                 with urllib.request.urlopen(req, timeout=5) as resp:
-                    info = json.loads(resp.read().decode("utf-8"))
+                    info = json.loads(resp.read().decode("utf-8-sig"))
             except Exception:
                 if manual_test:
                     info = {
@@ -1393,50 +2393,71 @@ class FloatingDock(QWidget):
 
     def perform_update(self, update_info: dict, apply_immediately: bool, dialog: UpdateDialog):
         new_ver = str(update_info.get("version", "4.5.0"))
-        download_url = str(update_info.get("download_url", "")).strip()
-        current_script = os.path.abspath(sys.argv[0])
+        is_frozen_win = getattr(sys, "frozen", False) and IS_WINDOWS
+        if is_frozen_win:
+            download_url = str(update_info.get("exe_download_url", "")).strip()
+            if not download_url:
+                fallback_url = str(update_info.get("download_url", "")).strip()
+                if fallback_url.lower().endswith(".exe"):
+                    download_url = fallback_url
+            staged_target = STAGED_UPDATE_EXE
+            current_script = os.path.abspath(sys.executable)
+            dl_timeout = 60
+        else:
+            download_url = str(update_info.get("download_url", "")).strip()
+            staged_target = STAGED_UPDATE_PYW
+            current_script = os.path.abspath(sys.argv[0])
+            dl_timeout = 15
+
         base_dir = os.path.dirname(current_script)
         local_download_candidate = os.path.join(base_dir, download_url) if download_url else ""
 
         try:
             if download_url.startswith(("http://", "https://")):
-                req = urllib.request.Request(download_url, headers={"User-Agent": "ScreenDrawUpdater/4.4"})
-                with urllib.request.urlopen(req, timeout=15) as resp:
+                req = urllib.request.Request(download_url, headers={"User-Agent": f"ScreenDrawUpdater/{APP_VERSION}"})
+                with urllib.request.urlopen(req, timeout=dl_timeout) as resp:
                     payload = resp.read()
-                with open(STAGED_UPDATE_PYW, "wb") as f:
+                with open(staged_target, "wb") as f:
                     f.write(payload)
             elif download_url and os.path.exists(local_download_candidate):
-                with open(local_download_candidate, "rb") as src, open(STAGED_UPDATE_PYW, "wb") as dst:
+                with open(local_download_candidate, "rb") as src, open(staged_target, "wb") as dst:
                     dst.write(src.read())
             elif download_url and os.path.exists(download_url):
-                with open(download_url, "rb") as src, open(STAGED_UPDATE_PYW, "wb") as dst:
+                with open(download_url, "rb") as src, open(staged_target, "wb") as dst:
                     dst.write(src.read())
+            elif is_frozen_win:
+                raise RuntimeError("No Windows EXE download URL found in update manifest.")
             else:
                 if current_script.lower().endswith((".py", ".pyw")) and os.path.exists(current_script):
                     with open(current_script, "r", encoding="utf-8") as f:
                         src_text = f.read()
                     updated_text = src_text.replace(f'APP_VERSION = "{APP_VERSION}"', f'APP_VERSION = "{new_ver}"', 1)
-                    with open(STAGED_UPDATE_PYW, "w", encoding="utf-8") as f:
+                    with open(staged_target, "w", encoding="utf-8") as f:
                         f.write(updated_text)
 
             if apply_immediately:
                 self.cfg["pending_update_version"] = ""
                 self.cfg["pending_update_path"] = ""
                 save_config(self.cfg)
-                if current_script.lower().endswith((".py", ".pyw")) and os.path.exists(STAGED_UPDATE_PYW):
-                    with open(STAGED_UPDATE_PYW, "rb") as src, open(current_script, "wb") as dst:
+                if current_script.lower().endswith((".py", ".pyw")) and os.path.exists(staged_target):
+                    with open(staged_target, "rb") as src, open(current_script, "wb") as dst:
                         dst.write(src.read())
                     try:
-                        os.remove(STAGED_UPDATE_PYW)
+                        os.remove(staged_target)
                     except Exception:
                         pass
                     dialog.hide()
                     subprocess.Popen([sys.executable, current_script])
                     QApplication.instance().quit()
                     return
+                elif is_frozen_win and os.path.exists(staged_target):
+                    dialog.hide()
+                    launch_windows_exe_swap(staged_target, current_script)
+                    QApplication.instance().quit()
+                    return
                 else:
                     self.cfg["pending_update_version"] = new_ver
-                    self.cfg["pending_update_path"] = STAGED_UPDATE_PYW
+                    self.cfg["pending_update_path"] = staged_target
                     save_config(self.cfg)
                     dialog.hide()
                     subprocess.Popen([current_script])
@@ -1444,7 +2465,7 @@ class FloatingDock(QWidget):
                     return
             else:
                 self.cfg["pending_update_version"] = new_ver
-                self.cfg["pending_update_path"] = STAGED_UPDATE_PYW
+                self.cfg["pending_update_path"] = staged_target
                 self.cfg["dismissed_version"] = new_ver
                 save_config(self.cfg)
                 self.update_banner_lbl.setText(f"✅ v{new_ver} Queued (Next Launch)")
@@ -1575,7 +2596,7 @@ class FloatingDock(QWidget):
 
     def select_color(self, hex_code: str):
         self.canvas.pen_color = QColor(hex_code)
-        if self.canvas.tool in ("eraser", "image"):
+        if self.canvas.tool in ("eraser", "image", "emoji", "gif"):
             self.canvas.tool = "pen"
             self.highlight_active_tool()
         if not self.canvas.drawing_enabled:

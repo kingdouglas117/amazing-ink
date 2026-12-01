@@ -1,0 +1,544 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using ScreenDraw.Models;
+using ScreenDraw.Services;
+using SkiaSharp;
+
+namespace ScreenDraw.Views;
+
+public partial class FloatingDockWindow : Window
+{
+    private readonly CanvasOverlayWindow _canvasWindow;
+    private AppConfig _config;
+    private readonly GlobalHotkeyService _hotkeys;
+    private readonly Dictionary<string, Button> _toolButtons = new();
+    private readonly Dictionary<float, Button> _sizeButtons = new();
+
+    private EmojiPickerWindow? _emojiPicker;
+    private GifPickerWindow? _gifPicker;
+    private SettingsWindow? _settingsWindow;
+    private UpdateWindow? _updateWindow;
+    private UpdateManifest? _latestUpdate;
+    private bool _appHiddenToBg;
+
+    public FloatingDockWindow(CanvasOverlayWindow canvasWindow)
+    {
+        InitializeComponent();
+        _canvasWindow = canvasWindow;
+        _config = AppConfig.Load();
+        _hotkeys = new GlobalHotkeyService(_config.Binds);
+
+        HandleLabel.Text = $"⠿ SCREEN DRAW v{App.AppVersion} ({PlatformOverlayHelper.OsBadge})";
+        Position = new PixelPoint(60, 120);
+
+        WireTools();
+        WireColors();
+        WireActions();
+        WireCanvasCallbacks();
+
+        // Allow dragging the dock by clicking anywhere on the card background or handle
+        DockCard.PointerPressed += (_, e) =>
+        {
+            if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+                BeginMoveDrag(e);
+        };
+
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == WindowStateProperty)
+            {
+                if (WindowState == WindowState.Minimized)
+                {
+                    _appHiddenToBg = true;
+                    _canvasWindow.Hide();
+                }
+                else
+                {
+                    _appHiddenToBg = false;
+                    _canvasWindow.Show();
+                    Activate();
+                }
+            }
+        };
+
+        _hotkeys.ActionTriggered += action => Dispatcher.UIThread.Post(() => HandleHotkeyAction(action));
+        _hotkeys.Start();
+
+        UpdateButtonLabels();
+        HighlightActiveTool();
+        HighlightActiveSize();
+
+        // Check for updates shortly after launch
+        DispatcherTimer.RunOnce(() => _ = CheckForUpdatesAsync(manualTest: false), TimeSpan.FromMilliseconds(350));
+    }
+
+    private void WireTools()
+    {
+        _toolButtons["pen"] = PenBtn;
+        _toolButtons["highlighter"] = HighBtn;
+        _toolButtons["text"] = TextBtn;
+        _toolButtons["eraser"] = EraseBtn;
+        _toolButtons["line"] = LineBtn;
+        _toolButtons["arrow"] = ArrowBtn;
+        _toolButtons["rect"] = RectBtn;
+        _toolButtons["ellipse"] = EllipseBtn;
+        _toolButtons["image"] = ImageBtn;
+        _toolButtons["emoji"] = EmojiBtn;
+        _toolButtons["gif"] = GifBtn;
+
+        PenBtn.Click += (_, _) => SelectTool("pen");
+        HighBtn.Click += (_, _) => SelectTool("highlighter");
+        TextBtn.Click += (_, _) => SelectTool("text");
+        EraseBtn.Click += (_, _) => SelectTool("eraser");
+        LineBtn.Click += (_, _) => SelectTool("line");
+        ArrowBtn.Click += (_, _) => SelectTool("arrow");
+        RectBtn.Click += (_, _) => SelectTool("rect");
+        EllipseBtn.Click += (_, _) => SelectTool("ellipse");
+
+        ImageBtn.Click += async (_, _) => await ChooseImageFileAsync();
+        ClipBtn.Click += async (_, _) => await LoadClipboardImageAsync();
+        EmojiBtn.Click += (_, _) => OpenEmojiPicker();
+        GifBtn.Click += (_, _) => OpenGifPicker();
+
+        _sizeButtons[3f] = SizeSBtn;
+        _sizeButtons[5f] = SizeMBtn;
+        _sizeButtons[8f] = SizeLBtn;
+        _sizeButtons[12f] = SizeXLBtn;
+
+        SizeSBtn.Click += (_, _) => SelectSize(3f);
+        SizeMBtn.Click += (_, _) => SelectSize(5f);
+        SizeLBtn.Click += (_, _) => SelectSize(8f);
+        SizeXLBtn.Click += (_, _) => SelectSize(12f);
+    }
+
+    private void WireColors()
+    {
+        string[] palette = ["#FF3B30", "#FFCC00", "#34C759", "#007AFF", "#AF52DE", "#FFFFFF"];
+        foreach (var hex in palette)
+        {
+            var btn = new Button
+            {
+                Width = 24,
+                Height = 24,
+                Padding = new Thickness(0),
+                CornerRadius = new CornerRadius(12),
+                Background = SolidColorBrush.Parse(hex),
+                BorderBrush = Brushes.White,
+                BorderThickness = new Thickness(1),
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center
+            };
+            var captured = hex;
+            btn.Click += (_, _) => SelectColor(captured);
+            ColorsRow.Children.Add(btn);
+        }
+    }
+
+    private void WireActions()
+    {
+        ModeBtn.Click += (_, _) => ToggleMode();
+        UndoBtn.Click += (_, _) => _canvasWindow.DrawingCanvas.Undo();
+        ClearBtn.Click += (_, _) => _canvasWindow.DrawingCanvas.Clear();
+        HideBtn.Click += (_, _) => ToggleInkVisibility();
+        BgHideBtn.Click += (_, _) => ToggleAppBackground();
+        SettingsBtn.Click += (_, _) => OpenSettings();
+        ExitBtn.Click += (_, _) => QuitApp();
+
+        OpenUpdateBtn.Click += (_, _) => OpenUpdateWindow();
+        DismissBannerBtn.Click += (_, _) =>
+        {
+            if (_latestUpdate != null)
+                DismissUpdate(_latestUpdate.Version);
+            else
+                UpdateBanner.IsVisible = false;
+        };
+    }
+
+    private void WireCanvasCallbacks()
+    {
+        _canvasWindow.TextInputActiveChanged += active => _hotkeys.IsPaused = active;
+        _canvasWindow.DrawingCanvas.ImageSelectionRequested += () => _ = ChooseImageFileAsync();
+        _canvasWindow.DrawingCanvas.EmojiSelectionRequested += OpenEmojiPicker;
+        _canvasWindow.DrawingCanvas.GifSelectionRequested += OpenGifPicker;
+    }
+
+    private void HandleHotkeyAction(string action)
+    {
+        switch (action)
+        {
+            case "toggle_mode": ToggleMode(); break;
+            case "clear_canvas": _canvasWindow.DrawingCanvas.Clear(); break;
+            case "undo_stroke": _canvasWindow.DrawingCanvas.Undo(); break;
+            case "toggle_hide": ToggleInkVisibility(); break;
+            case "toggle_app_hide": ToggleAppBackground(); break;
+            case "quit_app": QuitApp(); break;
+        }
+    }
+
+    private void SelectTool(string toolName)
+    {
+        _canvasWindow.CancelInlineText();
+        _canvasWindow.DrawingCanvas.ActiveTool = toolName;
+        HighlightActiveTool();
+        if (!_canvasWindow.DrawingCanvas.DrawingEnabled)
+            ToggleMode();
+        _canvasWindow.DrawingCanvas.InvalidateVisual();
+    }
+
+    private void SelectSize(float widthVal)
+    {
+        _canvasWindow.DrawingCanvas.PenWidth = widthVal;
+        HighlightActiveSize();
+        _canvasWindow.DrawingCanvas.InvalidateVisual();
+    }
+
+    private void SelectColor(string hex)
+    {
+        _canvasWindow.DrawingCanvas.PenColor = SKColor.Parse(hex);
+        if (_canvasWindow.DrawingCanvas.ActiveTool is "eraser" or "image" or "emoji" or "gif")
+        {
+            _canvasWindow.DrawingCanvas.ActiveTool = "pen";
+            HighlightActiveTool();
+        }
+        if (!_canvasWindow.DrawingCanvas.DrawingEnabled)
+            ToggleMode();
+    }
+
+    private void HighlightActiveTool()
+    {
+        foreach (var (name, btn) in _toolButtons)
+        {
+            if (name == _canvasWindow.DrawingCanvas.ActiveTool)
+            {
+                btn.Background = SolidColorBrush.Parse("#0284C7");
+                btn.BorderBrush = SolidColorBrush.Parse("#38BDF8");
+            }
+            else
+            {
+                btn.Background = SolidColorBrush.Parse("#262938");
+                btn.BorderBrush = SolidColorBrush.Parse("#33FFFFFF");
+            }
+        }
+    }
+
+    private void HighlightActiveSize()
+    {
+        foreach (var (w, btn) in _sizeButtons)
+        {
+            if (Math.Abs(w - _canvasWindow.DrawingCanvas.PenWidth) < 0.1f)
+            {
+                btn.Background = SolidColorBrush.Parse("#4F46E5");
+                btn.BorderBrush = SolidColorBrush.Parse("#818CF8");
+            }
+            else
+            {
+                btn.Background = SolidColorBrush.Parse("#262938");
+                btn.BorderBrush = SolidColorBrush.Parse("#33FFFFFF");
+            }
+        }
+    }
+
+    private void ToggleMode()
+    {
+        bool currentlyDrawing = _canvasWindow.DrawingCanvas.DrawingEnabled;
+        _canvasWindow.SetClickThrough(currentlyDrawing);
+        Activate();
+        UpdateButtonLabels();
+    }
+
+    private void ToggleInkVisibility()
+    {
+        _canvasWindow.DrawingCanvas.InkVisible = !_canvasWindow.DrawingCanvas.InkVisible;
+        UpdateButtonLabels();
+        _canvasWindow.DrawingCanvas.InvalidateVisual();
+    }
+
+    private void ToggleAppBackground()
+    {
+        if (!_appHiddenToBg && WindowState != WindowState.Minimized)
+        {
+            _appHiddenToBg = true;
+            _canvasWindow.CancelInlineText();
+            _settingsWindow?.Hide();
+            _emojiPicker?.Hide();
+            _gifPicker?.Hide();
+            _canvasWindow.Hide();
+            WindowState = WindowState.Minimized;
+        }
+        else
+        {
+            _appHiddenToBg = false;
+            _canvasWindow.Show();
+            WindowState = WindowState.Normal;
+            Activate();
+        }
+    }
+
+    private void UpdateButtonLabels()
+    {
+        string mKey = GlobalHotkeyService.ShortKeyLabel(_config.Binds.GetValueOrDefault("toggle_mode", "insert"));
+        string uKey = GlobalHotkeyService.ShortKeyLabel(_config.Binds.GetValueOrDefault("undo_stroke", "home"));
+        string cKey = GlobalHotkeyService.ShortKeyLabel(_config.Binds.GetValueOrDefault("clear_canvas", "delete"));
+        string hKey = GlobalHotkeyService.ShortKeyLabel(_config.Binds.GetValueOrDefault("toggle_hide", "page up"));
+        string bgKey = GlobalHotkeyService.ShortKeyLabel(_config.Binds.GetValueOrDefault("toggle_app_hide", "page down"));
+
+        if (_canvasWindow.DrawingCanvas.DrawingEnabled)
+        {
+            ModeBtn.Content = $"✏️ Draw Mode ({mKey})";
+            ModeBtn.Background = SolidColorBrush.Parse("#2563EB");
+        }
+        else
+        {
+            ModeBtn.Content = $"🖱️ Cursor Mode ({mKey})";
+            ModeBtn.Background = SolidColorBrush.Parse("#059669");
+        }
+
+        UndoBtn.Content = $"↩ Undo ({uKey})";
+        ClearBtn.Content = $"🗑️ Clear ({cKey})";
+        string stateWord = _canvasWindow.DrawingCanvas.InkVisible ? "Hide Ink" : "Show Ink";
+        HideBtn.Content = $"👁️ {stateWord} ({hKey})";
+        ToolTip.SetTip(BgHideBtn, $"Hide/Show entire app to background ({bgKey})");
+    }
+
+    private async Task ChooseImageFileAsync()
+    {
+        _canvasWindow.CancelInlineText();
+        _hotkeys.IsPaused = true;
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Select Image to Stamp on Screen",
+                AllowMultiple = false,
+                FileTypeFilter =
+                [
+                    new FilePickerFileType("Images") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.bmp", "*.webp", "*.gif"] }
+                ]
+            });
+
+            if (files.Count > 0)
+            {
+                await using var stream = await files[0].OpenReadAsync();
+                using var ms = new MemoryStream();
+                await stream.CopyToAsync(ms);
+                var bytes = ms.ToArray();
+
+                if (files[0].Name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+                {
+                    var gif = AnimatedGifAsset.Decode(bytes);
+                    if (gif != null)
+                    {
+                        _canvasWindow.DrawingCanvas.SetLoadedGif(gif);
+                        SelectTool("gif");
+                        return;
+                    }
+                }
+
+                var bmp = SKBitmap.Decode(bytes);
+                if (bmp != null)
+                {
+                    _canvasWindow.DrawingCanvas.LoadedImage?.Dispose();
+                    _canvasWindow.DrawingCanvas.LoadedImage = bmp;
+                    SelectTool("image");
+                }
+            }
+            else if (_canvasWindow.DrawingCanvas.LoadedImage != null)
+            {
+                SelectTool("image");
+            }
+        }
+        finally
+        {
+            _hotkeys.IsPaused = false;
+        }
+    }
+
+    private async Task LoadClipboardImageAsync()
+    {
+        _canvasWindow.CancelInlineText();
+        var bmp = await ClipboardImageHelper.TryGetClipboardImageAsync();
+        if (bmp != null)
+        {
+            _canvasWindow.DrawingCanvas.LoadedImage?.Dispose();
+            _canvasWindow.DrawingCanvas.LoadedImage = bmp;
+            SelectTool("image");
+        }
+        else
+        {
+            await ChooseImageFileAsync();
+        }
+    }
+
+    private PixelPoint PopupAnchorPoint() => new(Position.X + (int)Bounds.Width + 12, Position.Y);
+
+    private void OpenEmojiPicker()
+    {
+        _canvasWindow.CancelInlineText();
+        _gifPicker?.Hide();
+
+        if (_emojiPicker == null)
+        {
+            _emojiPicker = new EmojiPickerWindow();
+            _emojiPicker.EmojiSelected += emoji =>
+            {
+                _hotkeys.IsPaused = false;
+                _canvasWindow.DrawingCanvas.SelectedEmoji = emoji;
+                EmojiBtn.Content = $"{emoji} Emoji";
+                SelectTool("emoji");
+            };
+            _emojiPicker.PickerClosed += () => _hotkeys.IsPaused = false;
+        }
+
+        if (_emojiPicker.IsVisible)
+        {
+            _emojiPicker.Hide();
+            _hotkeys.IsPaused = false;
+        }
+        else
+        {
+            _hotkeys.IsPaused = true;
+            _emojiPicker.Position = PopupAnchorPoint();
+            _emojiPicker.Show();
+            _emojiPicker.Activate();
+        }
+    }
+
+    private void OpenGifPicker()
+    {
+        _canvasWindow.CancelInlineText();
+        _emojiPicker?.Hide();
+
+        if (_gifPicker == null)
+        {
+            _gifPicker = new GifPickerWindow(_config);
+            _gifPicker.GifSelected += (asset, title) =>
+            {
+                _hotkeys.IsPaused = false;
+                _canvasWindow.DrawingCanvas.SetLoadedGif(asset);
+                ToolTip.SetTip(GifBtn, $"Active Klipy GIF: {title}\nClick or drag on screen to stamp!");
+                SelectTool("gif");
+            };
+            _gifPicker.PickerClosed += () => _hotkeys.IsPaused = false;
+        }
+
+        if (_gifPicker.IsVisible)
+        {
+            _gifPicker.Hide();
+            _hotkeys.IsPaused = false;
+        }
+        else
+        {
+            _hotkeys.IsPaused = true;
+            _gifPicker.PrepareAndShow(PopupAnchorPoint());
+        }
+    }
+
+    private void OpenSettings()
+    {
+        if (_settingsWindow == null)
+        {
+            _settingsWindow = new SettingsWindow(_config, _hotkeys);
+            _settingsWindow.ConfigSaved += ApplyNewConfig;
+            _settingsWindow.CheckUpdatesRequested += cfg =>
+            {
+                ApplyNewConfig(cfg);
+                _ = CheckForUpdatesAsync(manualTest: true);
+            };
+        }
+
+        _settingsWindow.SyncFromConfig(_config);
+        _settingsWindow.Position = PopupAnchorPoint();
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
+    }
+
+    private void ApplyNewConfig(AppConfig newCfg)
+    {
+        _config = newCfg;
+        _config.Save();
+        _hotkeys.UpdateBinds(_config.Binds);
+        UpdateButtonLabels();
+    }
+
+    private async Task CheckForUpdatesAsync(bool manualTest)
+    {
+        var manifest = await UpdateService.CheckForUpdatesAsync(_config, manualTest);
+        if (manifest == null) return;
+
+        _latestUpdate = manifest;
+        UpdateBannerLabel.Text = $"🚀 Update v{manifest.Version} Available!";
+        UpdateBanner.IsVisible = true;
+        if (manualTest)
+            OpenUpdateWindow();
+    }
+
+    private void OpenUpdateWindow()
+    {
+        if (_latestUpdate == null) return;
+        _updateWindow?.Close();
+        _updateWindow = new UpdateWindow(_latestUpdate);
+        _updateWindow.DismissRequested += DismissUpdate;
+        _updateWindow.PerformUpdateRequested += PerformUpdateAsync;
+        _updateWindow.Show();
+        _updateWindow.Activate();
+    }
+
+    private void DismissUpdate(string version)
+    {
+        _config.DismissedVersion = version;
+        _config.Save();
+        UpdateBanner.IsVisible = false;
+    }
+
+    private async Task PerformUpdateAsync(UpdateManifest manifest, bool applyImmediately, Action<string> setStatus)
+    {
+        try
+        {
+            var stagedPath = await UpdateService.DownloadUpdateAsync(manifest);
+            if (applyImmediately)
+            {
+                _config.PendingUpdatePath = "";
+                _config.PendingUpdateVersion = "";
+                _config.Save();
+                var currentExe = Environment.ProcessPath;
+                if (!string.IsNullOrEmpty(currentExe) && UpdateService.LaunchSelfSwap(stagedPath, currentExe))
+                {
+                    QuitApp();
+                    return;
+                }
+                setStatus("Downloaded, but could not relaunch automatically.");
+            }
+            else
+            {
+                _config.PendingUpdatePath = stagedPath;
+                _config.PendingUpdateVersion = manifest.Version;
+                _config.DismissedVersion = manifest.Version;
+                _config.Save();
+                UpdateBannerLabel.Text = $"✅ v{manifest.Version} Queued (Next Launch)";
+                _updateWindow?.Close();
+            }
+        }
+        catch (Exception ex)
+        {
+            setStatus($"Update failed: {ex.Message}");
+            _updateWindow?.EnableButtons();
+        }
+    }
+
+    private void QuitApp()
+    {
+        _hotkeys.Dispose();
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            desktop.Shutdown();
+        }
+        else
+        {
+            Environment.Exit(0);
+        }
+    }
+}

@@ -1,0 +1,29 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ScreenDraw.Views.EmojiPickerWindow"
+        Title="Pick an Emoji"
+        Width="344"
+        SizeToContent="Height"
+        CanResize="False"
+        Topmost="True"
+        Background="#161822">
+  <StackPanel Margin="12" Spacing="8">
+    <TextBlock Text="Click an emoji to stamp on screen (drag to resize):"
+               Foreground="#94A3B8"
+               FontSize="11"
+               FontWeight="Bold" />
+    <UniformGrid x:Name="EmojiGrid" Columns="8" />
+    <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+      <TextBox x:Name="CustomInput"
+               Grid.Column="0"
+               Margin="0,0,6,0"
+               Watermark="Or paste any emoji..." />
+      <Button x:Name="UseBtn"
+              Grid.Column="1"
+              Content="Use"
+              Width="58"
+              Background="#2563EB"
+              Foreground="White" />
+    </Grid>
+  </StackPanel>
+</Window>

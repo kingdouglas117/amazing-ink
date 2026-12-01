@@ -1,0 +1,104 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ScreenDraw.Views.GifPickerWindow"
+        Title="Klipy GIFs"
+        Width="448"
+        Height="490"
+        Topmost="True"
+        Background="#161822">
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="12">
+    <!-- Search Bar -->
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,8">
+      <TextBox x:Name="SearchInput"
+               Grid.Column="0"
+               Margin="0,0,6,0"
+               Watermark="Search Klipy GIFs..." />
+      <Button x:Name="SearchBtn"
+              Grid.Column="1"
+              Content="Search"
+              Margin="0,0,6,0"
+              Background="#2563EB"
+              Foreground="White" />
+      <Button x:Name="TrendingBtn"
+              Grid.Column="2"
+              Content="🔥"
+              Width="36"
+              Margin="0,0,6,0"
+              ToolTip.Tip="Load Trending Klipy GIFs" />
+      <Button x:Name="KeyToggleBtn"
+              Grid.Column="3"
+              Content="🔑"
+              Width="36"
+              ToolTip.Tip="Configure Klipy API Key" />
+    </Grid>
+
+    <!-- Inline API Key Panel -->
+    <Border x:Name="KeyPanel"
+            Grid.Row="1"
+            IsVisible="False"
+            Background="#1E2230"
+            BorderBrush="#6638BDF8"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="10,8"
+            Margin="0,0,0,8">
+      <StackPanel Spacing="6">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Grid.Column="0"
+                     Text="Klipy API Key (free from Klipy Partner Dashboard):"
+                     Foreground="#E2E8F0"
+                     FontSize="11"
+                     FontWeight="Bold"
+                     VerticalAlignment="Center" />
+          <Button x:Name="GetKeyBtn"
+                  Grid.Column="1"
+                  Content="Get Key ↗"
+                  Background="#0284C7"
+                  Foreground="White"
+                  Padding="8,3"
+                  FontSize="11" />
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBox x:Name="KeyInput"
+                   Grid.Column="0"
+                   Margin="0,0,6,0"
+                   PasswordChar="•"
+                   Watermark="Paste your Klipy API Key here..." />
+          <Button x:Name="SaveKeyBtn"
+                  Grid.Column="1"
+                  Content="Save Key"
+                  Background="#059669"
+                  Foreground="White" />
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <!-- Status Line -->
+    <TextBlock x:Name="StatusLabel"
+               Grid.Row="2"
+               Text="Click a GIF to stamp it live on screen (drag to resize)."
+               Foreground="#94A3B8"
+               FontSize="11"
+               FontWeight="Bold"
+               Margin="0,0,0,6" />
+
+    <!-- Scrollable 3-column GIF Grid -->
+    <Border Grid.Row="3"
+            Background="#12141D"
+            BorderBrush="#22FFFFFF"
+            BorderThickness="1"
+            CornerRadius="8">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <UniformGrid x:Name="GifGrid" Columns="3" Margin="6" />
+      </ScrollViewer>
+    </Border>
+
+    <!-- Attribution Footer -->
+    <TextBlock Grid.Row="4"
+               Text="Powered by KLIPY • Stamped GIFs play live on screen"
+               Foreground="#64748B"
+               FontSize="10"
+               HorizontalAlignment="Center"
+               Margin="0,8,0,0" />
+  </Grid>
+</Window>

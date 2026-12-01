@@ -1,0 +1,123 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ScreenDraw.Views.FloatingDockWindow"
+        Title="Screen Draw"
+        Icon="avares://ScreenDraw/Assets/app_icon.ico"
+        SystemDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        Topmost="True"
+        SizeToContent="WidthAndHeight"
+        CanResize="False"
+        ShowInTaskbar="True">
+  <Border x:Name="DockCard"
+          Background="#F214161E"
+          BorderBrush="#35FFFFFF"
+          BorderThickness="1"
+          CornerRadius="12"
+          Padding="10">
+    <StackPanel Spacing="6" Width="328">
+      <!-- Drag Handle -->
+      <TextBlock x:Name="HandleLabel"
+                 HorizontalAlignment="Center"
+                 Foreground="#94A3B8"
+                 FontSize="10"
+                 FontWeight="Bold"
+                 Cursor="SizeAll" />
+
+      <!-- Collapsible Update Notification Pill -->
+      <Border x:Name="UpdateBanner"
+              IsVisible="False"
+              Background="#DC0E7490"
+              BorderBrush="#38BDF8"
+              BorderThickness="1"
+              CornerRadius="8"
+              Padding="8,6">
+        <StackPanel Spacing="4">
+          <TextBlock x:Name="UpdateBannerLabel"
+                     Text="🚀 Update Available!"
+                     Foreground="White"
+                     FontSize="11"
+                     FontWeight="Bold"
+                     HorizontalAlignment="Center" />
+          <Grid ColumnDefinitions="*,*">
+            <Button x:Name="OpenUpdateBtn"
+                    Grid.Column="0"
+                    Content="Update..."
+                    Background="#0284C7"
+                    Foreground="White"
+                    Padding="6,4"
+                    FontSize="11"
+                    Margin="0,0,3,0"
+                    HorizontalAlignment="Stretch" />
+            <Button x:Name="DismissBannerBtn"
+                    Grid.Column="1"
+                    Content="Dismiss"
+                    Background="#A00F172A"
+                    Foreground="#CBD5E1"
+                    Padding="6,4"
+                    FontSize="11"
+                    Margin="3,0,0,0"
+                    HorizontalAlignment="Stretch" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Mode Toggle -->
+      <Button x:Name="ModeBtn"
+              Background="#2563EB"
+              Foreground="White"
+              HorizontalAlignment="Stretch" />
+
+      <!-- Row 1: Freehand & Text -->
+      <UniformGrid Columns="4">
+        <Button x:Name="PenBtn" Content="✏️ Pen" Margin="0,0,3,0" HorizontalAlignment="Stretch" ToolTip.Tip="Freehand Pen" />
+        <Button x:Name="HighBtn" Content="🖍️ High" Margin="2,0" HorizontalAlignment="Stretch" ToolTip.Tip="Highlighter" />
+        <Button x:Name="TextBtn" Content="🔤 Text" Margin="2,0" HorizontalAlignment="Stretch" ToolTip.Tip="Click anywhere on screen to type text" />
+        <Button x:Name="EraseBtn" Content="🧽 Erase" Margin="3,0,0,0" HorizontalAlignment="Stretch" ToolTip.Tip="Eraser" />
+      </UniformGrid>
+
+      <!-- Row 2: Geometric Shapes -->
+      <UniformGrid Columns="4">
+        <Button x:Name="LineBtn" Content="╱ Line" Margin="0,0,3,0" HorizontalAlignment="Stretch" ToolTip.Tip="Straight Line (Drag on screen)" />
+        <Button x:Name="ArrowBtn" Content="↗ Arrow" Margin="2,0" HorizontalAlignment="Stretch" ToolTip.Tip="Arrow Pointer (Drag on screen)" />
+        <Button x:Name="RectBtn" Content="▭ Box" Margin="2,0" HorizontalAlignment="Stretch" ToolTip.Tip="Rectangle / Box (Drag on screen)" />
+        <Button x:Name="EllipseBtn" Content="◯ Circle" Margin="3,0,0,0" HorizontalAlignment="Stretch" ToolTip.Tip="Circle / Ellipse (Drag on screen)" />
+      </UniformGrid>
+
+      <!-- Row 3: Image, Clipboard, Emoji & Klipy GIF -->
+      <UniformGrid Columns="4">
+        <Button x:Name="ImageBtn" Content="🖼️ Image" Margin="0,0,3,0" HorizontalAlignment="Stretch" ToolTip.Tip="Choose an image, then click or drag to stamp" />
+        <Button x:Name="ClipBtn" Content="📋 Clip" Margin="2,0" HorizontalAlignment="Stretch" ToolTip.Tip="Paste image from clipboard to stamp" />
+        <Button x:Name="EmojiBtn" Content="😀 Emoji" Margin="2,0" HorizontalAlignment="Stretch" ToolTip.Tip="Pick an emoji to stamp on screen" />
+        <Button x:Name="GifBtn" Content="🎞️ GIF" Margin="3,0,0,0" HorizontalAlignment="Stretch" ToolTip.Tip="Search &amp; stamp animated Klipy GIFs" />
+      </UniformGrid>
+
+      <!-- Size Row -->
+      <Grid ColumnDefinitions="36,*,*,*,*">
+        <TextBlock Grid.Column="0" Text="SIZE:" Foreground="#94A3B8" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" />
+        <Button x:Name="SizeSBtn" Grid.Column="1" Content="S" Margin="2,0" HorizontalAlignment="Stretch" />
+        <Button x:Name="SizeMBtn" Grid.Column="2" Content="M" Margin="2,0" HorizontalAlignment="Stretch" />
+        <Button x:Name="SizeLBtn" Grid.Column="3" Content="L" Margin="2,0" HorizontalAlignment="Stretch" />
+        <Button x:Name="SizeXLBtn" Grid.Column="4" Content="XL" Margin="2,0,0,0" HorizontalAlignment="Stretch" />
+      </Grid>
+
+      <!-- Colors Row -->
+      <UniformGrid x:Name="ColorsRow" Columns="6" Margin="4,2" />
+
+      <!-- Undo / Clear Row -->
+      <UniformGrid Columns="2">
+        <Button x:Name="UndoBtn" Margin="0,0,3,0" HorizontalAlignment="Stretch" />
+        <Button x:Name="ClearBtn" Margin="3,0,0,0" HorizontalAlignment="Stretch" />
+      </UniformGrid>
+
+      <!-- Bottom Row: Hide Ink / Minimize / Settings / Exit -->
+      <Grid ColumnDefinitions="*,34,34,34">
+        <Button x:Name="HideBtn" Grid.Column="0" Margin="0,0,4,0" HorizontalAlignment="Stretch" />
+        <Button x:Name="BgHideBtn" Grid.Column="1" Content="🗕" Padding="0" Margin="0,0,4,0" HorizontalAlignment="Stretch" />
+        <Button x:Name="SettingsBtn" Grid.Column="2" Content="⚙️" Padding="0" Margin="0,0,4,0" HorizontalAlignment="Stretch" ToolTip.Tip="Keybinds, Klipy Key &amp; Updates" />
+        <Button x:Name="ExitBtn" Grid.Column="3" Content="✖" Padding="0" Background="#991B1B" Foreground="White" HorizontalAlignment="Stretch" ToolTip.Tip="Quit Screen Draw" />
+      </Grid>
+    </StackPanel>
+  </Border>
+</Window>

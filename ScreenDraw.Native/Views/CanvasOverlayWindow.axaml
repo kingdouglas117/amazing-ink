@@ -1,0 +1,46 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:ScreenDraw.Controls"
+        x:Class="ScreenDraw.Views.CanvasOverlayWindow"
+        Title="Screen Draw Overlay"
+        SystemDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        CanResize="False">
+  <Grid>
+    <controls:DrawingCanvasControl x:Name="DrawingCanvas" />
+
+    <!-- Inline Floating Text Input Bar -->
+    <Canvas x:Name="TextOverlayLayer" IsHitTestVisible="True">
+      <Border x:Name="InlineTextFrame"
+              IsVisible="False"
+              Background="#F00F172A"
+              BorderBrush="#FF3B30"
+              BorderThickness="2"
+              CornerRadius="8"
+              Padding="6,4">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <TextBox x:Name="InlineTextBox"
+                   Width="230"
+                   Watermark="Type text &amp; press Enter..."
+                   Background="Transparent"
+                   BorderThickness="0"
+                   FontSize="16"
+                   FontWeight="Bold" />
+          <Button x:Name="InlineStampBtn"
+                  Content="Stamp"
+                  Background="#2563EB"
+                  Foreground="White"
+                  Padding="10,4" />
+          <Button x:Name="InlineCancelBtn"
+                  Content="✖"
+                  Background="#475569"
+                  Foreground="White"
+                  Padding="8,4" />
+        </StackPanel>
+      </Border>
+    </Canvas>
+  </Grid>
+</Window>

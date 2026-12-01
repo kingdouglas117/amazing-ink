@@ -1,30 +1,18 @@
-﻿# Screen Draw
+﻿# Screen Draw v5.0.0
 
-Screen Draw is a lightweight, frameless overlay application that allows you to draw directly on your screen. Built with Python and PyQt6, it provides a seamless sketching and annotation experience on your desktop.
+Screen Draw is a lightweight, native cross-platform screen overlay application that lets you draw, annotate, and stamp emojis & live animated Klipy GIFs directly on your screen. Built in **C# / .NET 8 + Avalonia UI + Skia** for **Windows, macOS, and Linux** (no Python installation required).
 
 ## Features
-* **Screen Overlay Drawing:** Draw freely anywhere on your screen with various colors and pen sizes.
-* **Floating Dock:** Quickly access colors, pen width, and clear functionality via an intuitive floating tool dock.
-* **Hide/Show Toggle:** Instantly hide or show the drawing canvas and dock using a hotkey (default: Page Down).
-* **Desktop Integration:** Fully integrates with the Windows taskbar and Alt-Tab menu with a custom application icon.
-* **Cross-Platform Support:** Ready to be used on Windows and Linux (scripts included).
+* **Screen Overlay Drawing:** Freehand Pen, Highlighter, Eraser, Line, Arrow, Box, Circle, and Inline Text directly over any app.
+* **Klipy Animated GIFs:** Built-in Klipy GIF search & trending picker with live animated GIF playback right on your screen (click or drag to resize).
+* **Emoji & Image Stamps:** 32-emoji quick picker + custom emoji input, image file stamping, and one-click Clipboard image paste.
+* **Cross-Platform Native Overlay:** Native click-through support on **Windows**, **macOS**, and **Linux** with customizable global hotkeys.
+* **Automatic In-App Updates:** Built-in self-updater for Windows, macOS, and Linux binaries.
 
-## Installation (Windows)
-You can download the latest Setup Installer and standalone .exe from the [Releases page](https://github.com/kingdouglas117/screendraw/releases). 
+## Download
+Grab the latest release for Windows, macOS (Apple Silicon & Intel), or Linux from the [Releases page](https://github.com/kingdouglas117/screendraw/releases).
 
-## Running from Source
-If you prefer to run the application from source:
-1. Ensure you have **Python 3** installed.
-2. Install the required dependencies:
-   `ash
-   pip install PyQt6
-   `
-3. Run the script:
-   `ash
-   python screen_draw.pyw
-   `
-
-## Building the Executable
-This project includes automated scripts to build a standalone Windows executable and installer:
-* **Build Screen Draw EXE.bat**: Uses PyInstaller to bundle the application into a single .exe file.
-* **installer.iss**: An Inno Setup script to compile the .exe into a standard Windows installer (Screen Draw Setup.exe).
+## Building from Source (.NET 8)
+* **Windows:** Run `ScreenDraw.Native\Scripts\build_windows.bat` (and `installer.iss` with Inno Setup for `Screen Draw Setup.exe`).
+* **macOS:** Run `./ScreenDraw.Native/Scripts/build_macos.sh osx-arm64` (or `osx-x64` for Intel Mac).
+* **Linux:** Run `./ScreenDraw.Native/Scripts/build_linux.sh`.

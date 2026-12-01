@@ -4,7 +4,7 @@
 
 [Setup]
 AppName=Screen Draw
-AppVersion=4.4.2
+AppVersion=5.0.0
 SetupIconFile=app_icon.ico
 DefaultDirName={autopf}\Screen Draw
 DefaultGroupName=Screen Draw
@@ -21,7 +21,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "dist\Screen Draw.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "ScreenDraw.Native\publish\win-x64\ScreenDraw.exe"; DestDir: "{app}"; DestName: "Screen Draw.exe"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Screen Draw"; Filename: "{app}\Screen Draw.exe"
