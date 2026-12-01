@@ -1,5 +1,5 @@
-{
-  "version": "4.4.0",
-  "notes": "• Added full Linux Support (X11 & Wayland via XWayland click-through transparency + rootless pynput hotkeys)\n• Includes Image Stamp tool (🖼️ Image Stamp + 📋 From Clipboard) and S/M/L/XL scaling!",
-  "download_url": "https://kingdouglas117.github.io/screendraw/screen_draw.pyw"
+﻿{
+    "version":  "4.4.1",
+    "notes":  "• Updated application icon\nâ€¢ Added full Linux Support (X11 \u0026 Wayland via XWayland click-through transparency + rootless pynput hotkeys)\nâ€¢ Includes Image Stamp tool (ðŸ–¼ï¸ Image Stamp + ðŸ“‹ From Clipboard) and S/M/L/XL scaling!",
+    "download_url":  "https://kingdouglas117.github.io/screendraw/screen_draw.pyw"
 }
