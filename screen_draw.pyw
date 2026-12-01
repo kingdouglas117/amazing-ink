@@ -59,6 +59,7 @@ if IS_WINDOWS:
 
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".screen_draw_config.json")
 STAGED_UPDATE_PYW = os.path.join(os.path.expanduser("~"), ".screen_draw_staged_update.pyw")
+STAGED_UPDATE_EXE = os.path.join(os.path.expanduser("~"), ".screen_draw_staged_update.exe")
 
 DEFAULT_CONFIG = {
     "binds": {
