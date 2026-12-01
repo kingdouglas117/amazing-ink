@@ -10,7 +10,7 @@ import urllib.request
 # Tell Windows to treat Screen Draw as its own standalone taskbar app
 if sys.platform == "win32":
     try:
-        myappid = "kingdouglas117.screendraw.app.4.4.0"
+        myappid = "kingdouglas117.screendraw.app.4.4.1"
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(myappid)
     except Exception:
         pass
@@ -22,7 +22,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QPoint, QPointF, QRect, QTimer, pyqtSignal, QObject, QEvent
 from PyQt6.QtGui import QPainter, QPen, QColor, QPixmap, QFont, QPolygonF, QIcon
 
-APP_VERSION = "4.4.0"
+APP_VERSION = "4.4.1"
 IS_WINDOWS = (os.name == "nt")
 
 # Optional keyboard / pynput imports for cross-platform global hotkeys (Windows + Linux X11/Wayland)

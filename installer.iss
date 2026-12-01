@@ -4,7 +4,7 @@
 
 [Setup]
 AppName=Screen Draw
-AppVersion=4.4.0
+AppVersion=4.4.1
 SetupIconFile=app_icon.ico
 DefaultDirName={autopf}\Screen Draw
 DefaultGroupName=Screen Draw
