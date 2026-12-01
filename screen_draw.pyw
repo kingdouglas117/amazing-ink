@@ -1,32 +1,61 @@
-import sys, os, json, math, ctypes, threading, subprocess, urllib.request
-from ctypes import wintypes
+import sys
+import os
+import json
+import math
+import ctypes
+import threading
+import subprocess
+import urllib.request
+
+# Tell Windows to treat Screen Draw as its own standalone taskbar app
+if sys.platform == "win32":
+    try:
+        myappid = "kingdouglas117.screendraw.app.4.4.0"
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(myappid)
+    except Exception:
+        pass
+
 from PyQt6.QtWidgets import (
-    QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, 
+    QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QLabel, QFrame, QDialog, QGridLayout, QLineEdit, QMessageBox, QFileDialog
 )
-from PyQt6.QtCore import Qt, QPoint, QPointF, QRect, QTimer, pyqtSignal, QObject
-from PyQt6.QtGui import QPainter, QPen, QColor, QPixmap, QFont, QPolygonF
-import keyboard
+from PyQt6.QtCore import Qt, QPoint, QPointF, QRect, QTimer, pyqtSignal, QObject, QEvent
+from PyQt6.QtGui import QPainter, QPen, QColor, QPixmap, QFont, QPolygonF, QIcon
 
-APP_VERSION = "4.3.0"
+APP_VERSION = "4.4.0"
+IS_WINDOWS = (os.name == "nt")
 
-# Proper 64-bit Windows API definitions for click-through toggling
-user32 = ctypes.WinDLL("user32", use_last_error=True)
-GWL_EXSTYLE = -20
-WS_EX_LAYERED = 0x00080000
-WS_EX_TRANSPARENT = 0x00000020
+# Optional keyboard / pynput imports for cross-platform global hotkeys (Windows + Linux X11/Wayland)
+try:
+    import keyboard as kb_mod
+except Exception:
+    kb_mod = None
 
-GetWindowLongPtrW = getattr(user32, "GetWindowLongPtrW", user32.GetWindowLongW)
-GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
-GetWindowLongPtrW.restype = ctypes.c_ssize_t
+try:
+    from pynput import keyboard as pynput_kb
+except Exception:
+    pynput_kb = None
 
-SetWindowLongPtrW = getattr(user32, "SetWindowLongPtrW", user32.SetWindowLongW)
-SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
-SetWindowLongPtrW.restype = ctypes.c_ssize_t
+if IS_WINDOWS:
+    from ctypes import wintypes
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    GWL_EXSTYLE = -20
+    WS_EX_LAYERED = 0x00080000
+    WS_EX_TRANSPARENT = 0x00000020
+    WS_EX_APPWINDOW = 0x00040000
+    WS_EX_TOOLWINDOW = 0x00000080
 
-SetWindowPos = user32.SetWindowPos
-SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
-SetWindowPos.restype = wintypes.BOOL
+    GetWindowLongPtrW = getattr(user32, "GetWindowLongPtrW", user32.GetWindowLongW)
+    GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
+    GetWindowLongPtrW.restype = ctypes.c_ssize_t
+
+    SetWindowLongPtrW = getattr(user32, "SetWindowLongPtrW", user32.GetWindowLongW)
+    SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+    SetWindowLongPtrW.restype = ctypes.c_ssize_t
+
+    SetWindowPos = user32.SetWindowPos
+    SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+    SetWindowPos.restype = wintypes.BOOL
 
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".screen_draw_config.json")
 STAGED_UPDATE_PYW = os.path.join(os.path.expanduser("~"), ".screen_draw_staged_update.pyw")
@@ -37,6 +66,7 @@ DEFAULT_CONFIG = {
         "clear_canvas": "delete",
         "undo_stroke": "home",
         "toggle_hide": "page up",
+        "toggle_app_hide": "page down",
         "quit_app": "end"
     },
     "update_manifest_url": "https://kingdouglas117.github.io/screendraw/update_manifest.json",
@@ -44,6 +74,14 @@ DEFAULT_CONFIG = {
     "pending_update_version": "",
     "pending_update_path": ""
 }
+
+
+def load_app_icon() -> QIcon:
+    """Loads the new high-resolution app icon from the project directory."""
+    icon_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "app_icon.png")
+    if os.path.exists(icon_path):
+        return QIcon(icon_path)
+    return QIcon()
 
 
 def load_config():
@@ -80,6 +118,32 @@ def version_tuple(v_str: str):
         return (0, 0, 0)
 
 
+def normalize_pynput_key(key) -> str:
+    """Maps pynput Key/KeyCode objects on Linux/macOS to standard keybind names."""
+    try:
+        if hasattr(key, "name") and key.name:
+            name = key.name.lower()
+            mapping = {
+                "page_up": "page up",
+                "page_down": "page down",
+                "esc": "esc",
+                "insert": "insert",
+                "delete": "delete",
+                "home": "home",
+                "end": "end",
+                "space": "space",
+                "backspace": "backspace",
+                "enter": "enter",
+                "tab": "tab",
+            }
+            return mapping.get(name, name.replace("_", " "))
+        elif hasattr(key, "char") and key.char:
+            return key.char.lower()
+    except Exception:
+        pass
+    return ""
+
+
 def apply_pending_update_on_startup():
     """Checks if an update was queued for 'Update on Next Launch' and applies it before UI loads."""
     cfg = load_config()
@@ -100,7 +164,7 @@ def apply_pending_update_on_startup():
                     pass
                 subprocess.Popen([sys.executable, current_script])
                 sys.exit(0)
-            elif getattr(sys, "frozen", False):
+            elif getattr(sys, "frozen", False) and IS_WINDOWS:
                 if staged_path.lower().endswith(".exe"):
                     bat_helper = os.path.join(os.path.expanduser("~"), "_sd_updater.bat")
                     with open(bat_helper, "w", encoding="utf-8") as bf:
@@ -116,6 +180,7 @@ class HotkeyBridge(QObject):
     clear_canvas = pyqtSignal()
     undo_stroke = pyqtSignal()
     toggle_hide = pyqtSignal()
+    toggle_app_hide = pyqtSignal()
     quit_app = pyqtSignal()
     captured_hotkey = pyqtSignal(str, str)
     update_found = pyqtSignal(dict)
@@ -127,7 +192,7 @@ class UpdateDialog(QDialog):
         super().__init__(parent_dock)
         self.parent_dock = parent_dock
         self.update_info = update_info
-        self.new_ver = str(update_info.get("version", "4.4.0"))
+        self.new_ver = str(update_info.get("version", "4.5.0"))
         self.notes = str(update_info.get("notes", "Bug fixes, smoother drawing performance, and new tools."))
 
         self.setWindowTitle("Screen Draw - Update Available")
@@ -141,7 +206,7 @@ class UpdateDialog(QDialog):
             QDialog {
                 background-color: #161822;
                 color: #F1F5F9;
-                font-family: 'Segoe UI';
+                font-family: 'Segoe UI', 'Ubuntu', sans-serif;
             }
             QLabel {
                 color: #E2E8F0;
@@ -227,7 +292,7 @@ class UpdateDialog(QDialog):
 
 
 class SettingsDialog(QDialog):
-    """Non-modal Settings window that never calls keyboard.unhook_all_hotkeys() or blocks the Qt event loop."""
+    """Non-modal Settings window that works across Windows and Linux."""
     def __init__(self, parent_dock, bridge: HotkeyBridge, current_config: dict):
         super().__init__(parent_dock)
         self.parent_dock = parent_dock
@@ -237,18 +302,19 @@ class SettingsDialog(QDialog):
         self.listening_action = None
         self.buttons = {}
 
-        self.setWindowTitle(f"Screen Draw v{APP_VERSION} - Settings")
+        os_tag = "Windows" if IS_WINDOWS else "Linux"
+        self.setWindowTitle(f"Screen Draw v{APP_VERSION} ({os_tag}) - Settings")
         self.setWindowFlags(
             Qt.WindowType.Dialog |
             Qt.WindowType.WindowStaysOnTopHint |
             Qt.WindowType.WindowCloseButtonHint
         )
-        self.setFixedSize(390, 410)
+        self.setFixedSize(400, 445)
         self.setStyleSheet("""
             QDialog {
                 background-color: #161822;
                 color: #F1F5F9;
-                font-family: 'Segoe UI';
+                font-family: 'Segoe UI', 'Ubuntu', sans-serif;
             }
             QLabel {
                 color: #E2E8F0;
@@ -292,13 +358,14 @@ class SettingsDialog(QDialog):
             ("toggle_mode", "Draw / Cursor Mode:"),
             ("undo_stroke", "Undo Last Stroke:"),
             ("clear_canvas", "Clear Screen:"),
-            ("toggle_hide", "Hide / Show Ink:"),
+            ("toggle_hide", "Hide / Show Ink Only:"),
+            ("toggle_app_hide", "Hide / Show App (Background):"),
             ("quit_app", "Quit Screen Draw:")
         ]
 
         for row, (key, label_text) in enumerate(actions):
             lbl = QLabel(label_text)
-            btn = QPushButton(self.binds[key].upper())
+            btn = QPushButton(self.binds.get(key, "").upper())
             btn.setFixedWidth(145)
             btn.clicked.connect(lambda _, k=key: self.start_listening(k))
             self.buttons[key] = btn
@@ -342,7 +409,7 @@ class SettingsDialog(QDialog):
         self.listening_action = None
         for k, btn in self.buttons.items():
             btn.setStyleSheet("")
-            btn.setText(self.binds[k].upper())
+            btn.setText(self.binds.get(k, "").upper())
         self.url_input.setText(self.cfg.get("update_manifest_url", ""))
 
     def trigger_update_check(self):
@@ -367,13 +434,51 @@ class SettingsDialog(QDialog):
         btn.setStyleSheet("background-color: #D97706; color: white; border: 1px solid #FBBF24;")
 
         def capture_worker():
-            try:
-                hk = keyboard.read_hotkey(suppress=False)
-                self.bridge.captured_hotkey.emit(action_key, hk)
-            except Exception:
-                self.bridge.captured_hotkey.emit(action_key, "")
+            if kb_mod is not None and (IS_WINDOWS or getattr(os, "geteuid", lambda: 1)() == 0):
+                try:
+                    hk = kb_mod.read_hotkey(suppress=False)
+                    self.bridge.captured_hotkey.emit(action_key, hk)
+                    return
+                except Exception:
+                    pass
+            if pynput_kb is not None:
+                try:
+                    captured = []
+                    def on_press(key):
+                        k_name = normalize_pynput_key(key)
+                        if k_name:
+                            captured.append(k_name)
+                            return False
+                    with pynput_kb.Listener(on_press=on_press) as l:
+                        l.join()
+                    self.bridge.captured_hotkey.emit(action_key, captured[0] if captured else "")
+                    return
+                except Exception:
+                    pass
+            self.bridge.captured_hotkey.emit(action_key, "")
 
         threading.Thread(target=capture_worker, daemon=True).start()
+
+    def keyPressEvent(self, event):
+        if self.listening_action:
+            key_enum = event.key()
+            if key_enum in (Qt.Key.Key_Control, Qt.Key.Key_Shift, Qt.Key.Key_Alt, Qt.Key.Key_Meta):
+                return
+            qt_map = {
+                Qt.Key.Key_Insert: "insert",
+                Qt.Key.Key_Delete: "delete",
+                Qt.Key.Key_Home: "home",
+                Qt.Key.Key_End: "end",
+                Qt.Key.Key_PageUp: "page up",
+                Qt.Key.Key_PageDown: "page down",
+                Qt.Key.Key_Escape: "esc",
+                Qt.Key.Key_Space: "space",
+            }
+            k_str = qt_map.get(key_enum, event.text().lower())
+            if k_str:
+                self.on_hotkey_captured(self.listening_action, k_str)
+                return
+        super().keyPressEvent(event)
 
     def on_hotkey_captured(self, action_key: str, hotkey_str: str):
         if action_key not in self.buttons:
@@ -461,7 +566,7 @@ class InlineTextBar(QWidget):
                 background: transparent;
                 color: {hex_c};
                 border: none;
-                font-family: 'Segoe UI';
+                font-family: 'Segoe UI', 'Ubuntu', sans-serif;
                 font-size: 16px;
                 font-weight: bold;
                 padding: 4px 8px;
@@ -473,7 +578,7 @@ class InlineTextBar(QWidget):
                 border: none;
                 border-radius: 5px;
                 padding: 4px 10px;
-                font-family: 'Segoe UI';
+                font-family: 'Segoe UI', 'Ubuntu', sans-serif;
                 font-size: 12px;
                 font-weight: bold;
             }}
@@ -510,11 +615,12 @@ class InlineTextBar(QWidget):
 class CanvasOverlay(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowFlags(
+        self.base_flags = (
             Qt.WindowType.FramelessWindowHint |
             Qt.WindowType.WindowStaysOnTopHint |
             Qt.WindowType.Tool
         )
+        self.setWindowFlags(self.base_flags)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setMouseTracking(True)
         self.setGeometry(QApplication.primaryScreen().virtualGeometry())
@@ -524,7 +630,7 @@ class CanvasOverlay(QWidget):
         self.history = []
         self.drawing_enabled = True
         self.ink_visible = True
-        self.tool = "pen"  # pen, highlighter, eraser, line, arrow, rect, ellipse, text, image
+        self.tool = "pen"
         self.pen_color = QColor("#FF3B30")
         self.pen_width = 5
         self.last_point = None
@@ -548,17 +654,25 @@ class CanvasOverlay(QWidget):
         if click_through and self.text_bar.isVisible():
             self.text_bar.on_cancel()
 
-        hwnd = int(self.winId())
-        style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
-
-        if click_through:
-            new_style = style | WS_EX_LAYERED | WS_EX_TRANSPARENT
+        if IS_WINDOWS:
+            hwnd = int(self.winId())
+            style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
+            if click_through:
+                new_style = style | WS_EX_LAYERED | WS_EX_TRANSPARENT
+            else:
+                new_style = (style | WS_EX_LAYERED) & ~WS_EX_TRANSPARENT
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, new_style)
+            SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0020)
+            self.update()
         else:
-            new_style = (style | WS_EX_LAYERED) & ~WS_EX_TRANSPARENT
-
-        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, new_style)
-        SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0020)
-        self.update()
+            self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, click_through)
+            if click_through:
+                self.setWindowFlags(self.base_flags | Qt.WindowType.WindowTransparentForInput)
+            else:
+                self.setWindowFlags(self.base_flags & ~Qt.WindowType.WindowTransparentForInput)
+            if not (self.dock_ref and self.dock_ref.app_hidden_to_bg):
+                self.show()
+            self.update()
 
     def save_undo_state(self):
         if len(self.history) >= 20:
@@ -576,7 +690,6 @@ class CanvasOverlay(QWidget):
         self.update()
 
     def scaled_stamp_pixmap(self) -> QPixmap:
-        """Scales the currently loaded image based on the active S/M/L/XL size button."""
         if not self.loaded_image or self.loaded_image.isNull():
             return None
         size_map = {3: 140, 5: 240, 8: 360, 12: 520}
@@ -589,7 +702,8 @@ class CanvasOverlay(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.fillRect(self.rect(), QColor(0, 0, 0, 1))
+        bg_alpha = 1 if (IS_WINDOWS or self.drawing_enabled) else 0
+        painter.fillRect(self.rect(), QColor(0, 0, 0, bg_alpha))
         if self.ink_visible:
             painter.drawPixmap(0, 0, self.pixmap)
             if self.shape_start and self.shape_current and self.tool in ("line", "arrow", "rect", "ellipse"):
@@ -686,10 +800,8 @@ class CanvasOverlay(QWidget):
                 painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
                 rect = QRect(self.shape_start, self.shape_current).normalized()
                 if rect.width() > 15 and rect.height() > 15:
-                    # User dragged a custom box size for the image
                     painter.drawPixmap(rect, self.loaded_image)
                 else:
-                    # Single click: stamp centered at S / M / L / XL preset size
                     scaled = self.scaled_stamp_pixmap()
                     if scaled:
                         top_left = QPoint(
@@ -745,7 +857,7 @@ class CanvasOverlay(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         font_size = int(max(16, self.pen_width * 4 + 4))
-        font = QFont("Segoe UI", font_size)
+        font = QFont("Segoe UI" if IS_WINDOWS else "Sans Serif", font_size)
         font.setBold(True)
         painter.setFont(font)
 
@@ -791,17 +903,23 @@ class FloatingDock(QWidget):
         self.cfg = load_config()
         self.binds = self.cfg["binds"]
         self.hotkeys_paused = False
+        self.app_hidden_to_bg = False
         self.latest_update_info = None
         self.drag_offset = None
         self.tool_buttons = {}
         self.size_buttons = {}
         self.settings_dlg = None
         self.update_dlg = None
+        self.pynput_listener = None
 
+        self.setWindowTitle("Screen Draw")
+        self.setWindowIcon(load_app_icon())
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint |
             Qt.WindowType.WindowStaysOnTopHint |
-            Qt.WindowType.Tool
+            Qt.WindowType.Window |
+            Qt.WindowType.WindowMinimizeButtonHint |
+            Qt.WindowType.WindowSystemMenuHint
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.build_ui()
@@ -811,11 +929,13 @@ class FloatingDock(QWidget):
         self.start_global_hotkey_listener()
         self.move(60, 120)
         self.show()
+        self.enforce_windows_taskbar_presence()
 
         bridge.toggle_mode.connect(self.toggle_mode)
         bridge.clear_canvas.connect(self.canvas.clear)
         bridge.undo_stroke.connect(self.canvas.undo)
         bridge.toggle_hide.connect(self.toggle_ink_visibility)
+        bridge.toggle_app_hide.connect(self.toggle_app_background)
         bridge.quit_app.connect(QApplication.instance().quit)
         bridge.update_found.connect(self.on_update_found)
 
@@ -824,21 +944,64 @@ class FloatingDock(QWidget):
 
         QTimer.singleShot(250, lambda: self.check_for_updates(manual_test=False))
 
+    def enforce_windows_taskbar_presence(self):
+        """Forces Windows to display this frameless window in the Taskbar and Alt+Tab menu."""
+        if IS_WINDOWS:
+            try:
+                hwnd = int(self.winId())
+                style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
+                new_style = (style | WS_EX_APPWINDOW) & ~WS_EX_TOOLWINDOW
+                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, new_style)
+                SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0020)
+            except Exception:
+                pass
+
+    def toggle_app_background(self):
+        """Hides both the dock and overlay to the background, or brings them back to the foreground."""
+        if not self.app_hidden_to_bg and not self.isMinimized():
+            self.app_hidden_to_bg = True
+            if self.canvas.text_bar.isVisible():
+                self.canvas.text_bar.on_cancel()
+            if self.settings_dlg and self.settings_dlg.isVisible():
+                self.settings_dlg.hide()
+            self.canvas.hide()
+            self.showMinimized()
+        else:
+            self.app_hidden_to_bg = False
+            self.canvas.show()
+            self.showNormal()
+            self.enforce_windows_taskbar_presence()
+            self.raise_()
+            self.activateWindow()
+
+    def changeEvent(self, event):
+        """Syncs the drawing canvas whenever the user clicks the taskbar icon or Alt+Tabs back in."""
+        if event.type() == QEvent.Type.WindowStateChange:
+            if self.isMinimized():
+                self.app_hidden_to_bg = True
+                self.canvas.hide()
+            else:
+                self.app_hidden_to_bg = False
+                self.canvas.show()
+                self.raise_()
+        super().changeEvent(event)
+
     def build_ui(self):
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         card = QFrame()
         card.setStyleSheet("""
             QFrame { background-color: rgba(20, 22, 30, 242); border: 1px solid rgba(255, 255, 255, 35); border-radius: 12px; }
-            QPushButton { background-color: #262938; color: #F1F5F9; border: 1px solid rgba(255, 255, 255, 20); border-radius: 6px; padding: 6px 8px; font-family: 'Segoe UI'; font-size: 12px; font-weight: 600; }
+            QPushButton { background-color: #262938; color: #F1F5F9; border: 1px solid rgba(255, 255, 255, 20); border-radius: 6px; padding: 6px 8px; font-family: 'Segoe UI', 'Ubuntu', sans-serif; font-size: 12px; font-weight: 600; }
             QPushButton:hover { background-color: #363B52; }
-            QLabel { color: #94A3B8; font-family: 'Segoe UI'; font-size: 10px; font-weight: bold; border: none; }
+            QLabel { color: #94A3B8; font-family: 'Segoe UI', 'Ubuntu', sans-serif; font-size: 10px; font-weight: bold; border: none; }
         """)
         self.card_layout = QVBoxLayout(card)
         self.card_layout.setSpacing(6)
         self.card_layout.setContentsMargins(10, 10, 10, 10)
 
-        handle = QLabel(f"⠿ SCREEN DRAW v{APP_VERSION}")
+        os_badge = "WIN" if IS_WINDOWS else "LINUX"
+        handle = QLabel(f"⠿ SCREEN DRAW v{APP_VERSION} ({os_badge})")
         handle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.card_layout.addWidget(handle)
 
@@ -921,7 +1084,7 @@ class FloatingDock(QWidget):
         self.tool_buttons["image"] = img_btn
 
         clip_btn = QPushButton("📋 From Clipboard")
-        clip_btn.setToolTip("Load a copied image or screenshot from your Windows clipboard to stamp on screen")
+        clip_btn.setToolTip("Load a copied image or screenshot from your clipboard to stamp on screen")
         clip_btn.clicked.connect(self.load_clipboard_image)
 
         img_row.addWidget(img_btn)
@@ -960,10 +1123,15 @@ class FloatingDock(QWidget):
         actions_row.addWidget(self.clear_btn)
         self.card_layout.addLayout(actions_row)
 
-        # Hide / Settings / Exit Row
+        # Hide Ink / Minimize App to Background / Settings / Exit Row
         bottom_row = QHBoxLayout()
         self.hide_btn = QPushButton()
+        self.hide_btn.setToolTip("Hide or show your drawings on screen")
         self.hide_btn.clicked.connect(self.toggle_ink_visibility)
+
+        self.bg_hide_btn = QPushButton("🗕")
+        self.bg_hide_btn.setFixedWidth(32)
+        self.bg_hide_btn.clicked.connect(self.toggle_app_background)
 
         settings_btn = QPushButton("⚙️")
         settings_btn.setFixedWidth(32)
@@ -976,13 +1144,13 @@ class FloatingDock(QWidget):
         exit_btn.clicked.connect(QApplication.instance().quit)
 
         bottom_row.addWidget(self.hide_btn)
+        bottom_row.addWidget(self.bg_hide_btn)
         bottom_row.addWidget(settings_btn)
         bottom_row.addWidget(exit_btn)
         self.card_layout.addLayout(bottom_row)
         root.addWidget(card)
 
     def activate_image_tool(self):
-        """Prompts for an image file (or switches to the image tool if user picks one)."""
         self.choose_or_paste_image()
 
     def choose_or_paste_image(self):
@@ -1002,11 +1170,9 @@ class FloatingDock(QWidget):
                 self.canvas.loaded_image = pix
                 self.select_tool("image")
         elif self.canvas.loaded_image and not self.canvas.loaded_image.isNull():
-            # Keep existing loaded image active if they cancelled the dialog
             self.select_tool("image")
 
     def load_clipboard_image(self):
-        """Loads an image or screenshot directly from the Windows clipboard."""
         if self.canvas.text_bar.isVisible():
             self.canvas.text_bar.on_cancel()
         cb = QApplication.clipboard()
@@ -1015,7 +1181,6 @@ class FloatingDock(QWidget):
             self.canvas.loaded_image = pix
             self.select_tool("image")
         else:
-            # If clipboard doesn't have an image, fall back to opening the file picker
             self.choose_or_paste_image()
 
     def highlight_active_tool(self):
@@ -1055,8 +1220,8 @@ class FloatingDock(QWidget):
 
             if not info and manual_test:
                 info = {
-                    "version": "4.4.0",
-                    "notes": "• Added Image Stamp tool (PNG/JPG/WEBP file picker + Clipboard image paste)\n• Click to stamp at S/M/L/XL sizes or drag to resize on screen.",
+                    "version": "4.5.0",
+                    "notes": "• Full Windows + Linux Cross-Platform Overlay Engine\n• Image Stamp & Clipboard Paste + S/M/L/XL scaling.",
                     "download_url": ""
                 }
 
@@ -1066,7 +1231,7 @@ class FloatingDock(QWidget):
                 if manual_test:
                     if version_tuple(remote_ver) <= version_tuple(APP_VERSION):
                         info = dict(info)
-                        info["version"] = "4.4.0"
+                        info["version"] = "4.5.0"
                     self.on_update_found(info)
                     self.open_update_dialog()
                 elif version_tuple(remote_ver) > version_tuple(APP_VERSION) and remote_ver != dismissed:
@@ -1076,14 +1241,14 @@ class FloatingDock(QWidget):
         def worker():
             info = None
             try:
-                req = urllib.request.Request(url, headers={"User-Agent": "ScreenDrawUpdater/4.3"})
+                req = urllib.request.Request(url, headers={"User-Agent": "ScreenDrawUpdater/4.4"})
                 with urllib.request.urlopen(req, timeout=5) as resp:
                     info = json.loads(resp.read().decode("utf-8"))
             except Exception:
                 if manual_test:
                     info = {
-                        "version": "4.4.0",
-                        "notes": "• Added Image Stamp tool (PNG/JPG/WEBP file picker + Clipboard image paste)\n• Click to stamp at S/M/L/XL sizes or drag to resize on screen.",
+                        "version": "4.5.0",
+                        "notes": "• Full Windows + Linux Cross-Platform Overlay Engine\n• Image Stamp & Clipboard Paste + S/M/L/XL scaling.",
                         "download_url": ""
                     }
 
@@ -1129,7 +1294,7 @@ class FloatingDock(QWidget):
         self.adjustSize()
 
     def perform_update(self, update_info: dict, apply_immediately: bool, dialog: UpdateDialog):
-        new_ver = str(update_info.get("version", "4.4.0"))
+        new_ver = str(update_info.get("version", "4.5.0"))
         download_url = str(update_info.get("download_url", "")).strip()
         current_script = os.path.abspath(sys.argv[0])
         base_dir = os.path.dirname(current_script)
@@ -1137,7 +1302,7 @@ class FloatingDock(QWidget):
 
         try:
             if download_url.startswith(("http://", "https://")):
-                req = urllib.request.Request(download_url, headers={"User-Agent": "ScreenDrawUpdater/4.3"})
+                req = urllib.request.Request(download_url, headers={"User-Agent": "ScreenDrawUpdater/4.4"})
                 with urllib.request.urlopen(req, timeout=15) as resp:
                     payload = resp.read()
                 with open(STAGED_UPDATE_PYW, "wb") as f:
@@ -1201,10 +1366,11 @@ class FloatingDock(QWidget):
         return mapping.get(key_str.lower(), key_str.upper())
 
     def update_button_labels(self):
-        m_key = self.short_key_label(self.binds["toggle_mode"])
-        u_key = self.short_key_label(self.binds["undo_stroke"])
-        c_key = self.short_key_label(self.binds["clear_canvas"])
-        h_key = self.short_key_label(self.binds["toggle_hide"])
+        m_key = self.short_key_label(self.binds.get("toggle_mode", "insert"))
+        u_key = self.short_key_label(self.binds.get("undo_stroke", "home"))
+        c_key = self.short_key_label(self.binds.get("clear_canvas", "delete"))
+        h_key = self.short_key_label(self.binds.get("toggle_hide", "page up"))
+        bg_key = self.short_key_label(self.binds.get("toggle_app_hide", "page down"))
 
         if self.canvas.drawing_enabled:
             self.mode_btn.setText(f"✏️ Draw Mode ({m_key})")
@@ -1215,48 +1381,69 @@ class FloatingDock(QWidget):
 
         self.undo_btn.setText(f"↩ Undo ({u_key})")
         self.clear_btn.setText(f"🗑️ Clear ({c_key})")
-        state_word = "Hide" if self.canvas.ink_visible else "Show"
+        state_word = "Hide Ink" if self.canvas.ink_visible else "Show Ink"
         self.hide_btn.setText(f"👁️ {state_word} ({h_key})")
+        self.bg_hide_btn.setToolTip(f"Hide/Show entire app to background ({bg_key})")
 
     def start_global_hotkey_listener(self):
         self._active_combo_fired = False
+        actions_map = [
+            ("toggle_mode", self.bridge.toggle_mode),
+            ("clear_canvas", self.bridge.clear_canvas),
+            ("undo_stroke", self.bridge.undo_stroke),
+            ("toggle_hide", self.bridge.toggle_hide),
+            ("toggle_app_hide", self.bridge.toggle_app_hide),
+            ("quit_app", self.bridge.quit_app),
+        ]
 
-        def on_key_event(event):
-            if self.hotkeys_paused:
-                return
-            if event.event_type != keyboard.KEY_DOWN:
-                self._active_combo_fired = False
-                return
-
-            event_name = (event.name or "").lower()
-            actions_map = [
-                ("toggle_mode", self.bridge.toggle_mode),
-                ("clear_canvas", self.bridge.clear_canvas),
-                ("undo_stroke", self.bridge.undo_stroke),
-                ("toggle_hide", self.bridge.toggle_hide),
-                ("quit_app", self.bridge.quit_app),
-            ]
-            for action, sig in actions_map:
-                hk = self.binds.get(action, "").strip().lower()
-                if not hk:
-                    continue
-                if "+" in hk:
-                    try:
-                        if not self._active_combo_fired and keyboard.is_pressed(hk):
-                            self._active_combo_fired = True
+        if kb_mod is not None and (IS_WINDOWS or getattr(os, "geteuid", lambda: 1)() == 0):
+            def on_key_event(event):
+                if self.hotkeys_paused:
+                    return
+                if event.event_type != kb_mod.KEY_DOWN:
+                    self._active_combo_fired = False
+                    return
+                event_name = (event.name or "").lower()
+                for action, sig in actions_map:
+                    hk = self.binds.get(action, "").strip().lower()
+                    if not hk:
+                        continue
+                    if "+" in hk:
+                        try:
+                            if not self._active_combo_fired and kb_mod.is_pressed(hk):
+                                self._active_combo_fired = True
+                                sig.emit()
+                                return
+                        except Exception:
+                            pass
+                    else:
+                        if event_name == hk:
                             sig.emit()
                             return
-                    except Exception:
-                        pass
-                else:
-                    if event_name == hk:
+            try:
+                kb_mod.hook(on_key_event)
+                return
+            except Exception:
+                pass
+
+        if pynput_kb is not None:
+            def on_pynput_press(key):
+                if self.hotkeys_paused:
+                    return
+                k_name = normalize_pynput_key(key)
+                if not k_name:
+                    return
+                for action, sig in actions_map:
+                    hk = self.binds.get(action, "").strip().lower()
+                    if hk and hk == k_name:
                         sig.emit()
                         return
-
-        try:
-            keyboard.hook(on_key_event)
-        except Exception:
-            pass
+            try:
+                self.pynput_listener = pynput_kb.Listener(on_press=on_pynput_press)
+                self.pynput_listener.daemon = True
+                self.pynput_listener.start()
+            except Exception:
+                pass
 
     def apply_new_config(self, new_cfg: dict):
         self.cfg = json.loads(json.dumps(new_cfg))
@@ -1314,8 +1501,14 @@ class FloatingDock(QWidget):
 
 
 def main():
+    if not IS_WINDOWS and "QT_QPA_PLATFORM" not in os.environ:
+        os.environ["QT_QPA_PLATFORM"] = "xcb"
+
     apply_pending_update_on_startup()
     app = QApplication(sys.argv)
+    app.setApplicationName("Screen Draw")
+    app.setApplicationDisplayName("Screen Draw")
+    app.setWindowIcon(load_app_icon())
     app.setQuitOnLastWindowClosed(False)
     bridge = HotkeyBridge()
     canvas = CanvasOverlay()

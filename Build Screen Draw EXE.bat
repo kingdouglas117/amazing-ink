@@ -1,15 +1,31 @@
 @echo off
-title Building Screen Draw.exe
-echo Building standalone Screen Draw.exe onto your Desktop...
-set "PY=%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
-if not exist "%PY%" set "PY=C:\Program Files\Python312\python.exe"
-"%PY%" -m pip install PyQt6 keyboard pyinstaller
-"%PY%" -m PyInstaller --noconfirm --onefile --windowed --name "Screen Draw" "%~dp0screen_draw.pyw"
-copy /Y "%~dp0dist\Screen Draw.exe" "%USERPROFILE%\Desktop\Screen Draw.exe"
-rmdir /S /Q "%~dp0build" "%~dp0dist" 2>nul
-del /Q "%~dp0Screen Draw.spec" 2>nul
+cd /d "%~dp0"
+title Build Screen Draw EXE and Installer
+
+echo [1/3] Clean old dist...
+if exist "dist" rmdir /s /q "dist"
+
 echo.
-echo ========================================================
-echo DONE! "Screen Draw.exe" is now on your Desktop!
-echo ========================================================
+echo [2/3] Building Screen Draw.exe with PyInstaller...
+:: Added --icon and --add-data
+if exist "screen_draw.pyw" (
+  python -m PyInstaller --noconsole --onefile --name "Screen Draw" --icon "app_icon.ico" --add-data "app_icon.png;." "screen_draw.pyw"
+) else if exist "screen_draw.py" (
+  python -m PyInstaller --noconsole --onefile --name "Screen Draw" --icon "app_icon.ico" --add-data "app_icon.png;." "screen_draw.py"
+) else (
+  python -m PyInstaller --noconsole --onefile --name "Screen Draw" --icon "app_icon.ico" --add-data "app_icon.png;." "screen_draw"
+)
+
+echo.
+echo [3/3] Building Windows Installer with Inno Setup...
+if exist "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" (
+  "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "installer.iss"
+) else if exist "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" (
+  "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" "installer.iss"
+) else (
+  echo Inno Setup CLI not found automatically. Please open installer.iss and press Ctrl+F9.
+)
+
+echo.
+echo Finished! Check the dist and Installer_Output folders.
 pause

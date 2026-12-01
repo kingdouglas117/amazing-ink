@@ -1,5 +1,5 @@
 {
-  "version": "4.3.0",
-  "notes": "• Added Image Stamp tool (🖼️ Image Stamp file picker + 📋 From Clipboard paste)\n• Click anywhere to stamp images at S/M/L/XL sizes, or click-and-drag to scale an image to any rectangle!",
+  "version": "4.4.0",
+  "notes": "• Added full Linux Support (X11 & Wayland via XWayland click-through transparency + rootless pynput hotkeys)\n• Includes Image Stamp tool (🖼️ Image Stamp + 📋 From Clipboard) and S/M/L/XL scaling!",
   "download_url": "https://kingdouglas117.github.io/screendraw/screen_draw.pyw"
 }
