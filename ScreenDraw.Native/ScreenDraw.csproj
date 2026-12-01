@@ -7,9 +7,9 @@
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-    <AssemblyName>ScreenDraw</AssemblyName>
+    <AssemblyName>AmazingInk</AssemblyName>
     <RootNamespace>ScreenDraw</RootNamespace>
-    <Version>5.0.0</Version>
+    <Version>5.0.1</Version>
     <ApplicationIcon>..\app_icon.ico</ApplicationIcon>
   </PropertyGroup>
 

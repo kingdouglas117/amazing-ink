@@ -33,7 +33,7 @@ public partial class FloatingDockWindow : Window
         _config = AppConfig.Load();
         _hotkeys = new GlobalHotkeyService(_config.Binds);
 
-        HandleLabel.Text = $"⠿ SCREEN DRAW v{App.AppVersion} ({PlatformOverlayHelper.OsBadge})";
+        HandleLabel.Text = $"⠿ AMAZING INK v{App.AppVersion} ({PlatformOverlayHelper.OsBadge})";
         Position = new PixelPoint(60, 120);
 
         WireTools();

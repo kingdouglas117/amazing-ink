@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="ScreenDraw.Views.UpdateWindow"
-        Title="Screen Draw - Update Available"
+        Title="Amazing Ink - Update Available"
         Width="410"
         Height="255"
         CanResize="False"

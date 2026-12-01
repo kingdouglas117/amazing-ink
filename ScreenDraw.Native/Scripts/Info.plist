@@ -3,17 +3,17 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleName</key>
-  <string>Screen Draw</string>
+  <string>Amazing Ink</string>
   <key>CFBundleDisplayName</key>
-  <string>Screen Draw</string>
+  <string>Amazing Ink</string>
   <key>CFBundleIdentifier</key>
-  <string>com.kingdouglas117.screendraw</string>
+  <string>com.kingdouglas117.amazingink</string>
   <key>CFBundleVersion</key>
-  <string>5.0.0</string>
+  <string>5.0.1</string>
   <key>CFBundleShortVersionString</key>
-  <string>5.0.0</string>
+  <string>5.0.1</string>
   <key>CFBundleExecutable</key>
-  <string>ScreenDraw</string>
+  <string>AmazingInk</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>NSHighResolutionCapable</key>

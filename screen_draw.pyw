@@ -30,7 +30,7 @@ from PyQt6.QtCore import (
 )
 from PyQt6.QtGui import QPainter, QPen, QColor, QPixmap, QFont, QPolygonF, QIcon, QMovie
 
-APP_VERSION = "4.5.0"
+APP_VERSION = "5.0.1"
 IS_WINDOWS = (os.name == "nt")
 
 # Optional keyboard / pynput imports for cross-platform global hotkeys (Windows + Linux X11/Wayland)
@@ -1956,7 +1956,7 @@ class FloatingDock(QWidget):
         self.gif_picker = None
         self.pynput_listener = None
 
-        self.setWindowTitle("Screen Draw")
+        self.setWindowTitle("Amazing Ink")
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint |
             Qt.WindowType.WindowStaysOnTopHint |
@@ -2051,7 +2051,7 @@ class FloatingDock(QWidget):
         self.card_layout.setContentsMargins(10, 10, 10, 10)
 
         os_badge = "WIN" if IS_WINDOWS else "LINUX"
-        handle = QLabel(f"⠿ SCREEN DRAW v{APP_VERSION} ({os_badge})")
+        handle = QLabel(f"⠿ AMAZING INK v{APP_VERSION} ({os_badge})")
         handle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.card_layout.addWidget(handle)
 

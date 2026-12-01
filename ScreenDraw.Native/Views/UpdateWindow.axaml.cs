@@ -14,7 +14,7 @@ public partial class UpdateWindow : Window
         InitializeComponent();
         _manifest = manifest;
 
-        HeaderLabel.Text = $"🚀 Screen Draw v{manifest.Version} is Available!";
+        HeaderLabel.Text = $"🚀 Amazing Ink v{manifest.Version} is Available!";
         SubLabel.Text = $"You are currently on v{App.AppVersion}. What's new:";
         NotesLabel.Text = string.IsNullOrWhiteSpace(manifest.Notes)
             ? "Bug fixes, smoother drawing performance, and new tools."

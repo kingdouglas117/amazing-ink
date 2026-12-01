@@ -1,6 +1,6 @@
-﻿# Screen Draw v5.0.0
+﻿# Amazing Ink v5.0.1
 
-Screen Draw is a lightweight, native cross-platform screen overlay application that lets you draw, annotate, and stamp emojis & live animated Klipy GIFs directly on your screen. Built in **C# / .NET 8 + Avalonia UI + Skia** for **Windows, macOS, and Linux** (no Python installation required).
+Amazing Ink *(formerly Screen Draw)* is a lightweight, native cross-platform screen overlay application that lets you draw, annotate, and stamp emojis & live animated Klipy GIFs directly on your screen. Built in **C# / .NET 8 + Avalonia UI + Skia** for **Windows, macOS, and Linux** (no Python installation required).
 
 ## Features
 * **Screen Overlay Drawing:** Freehand Pen, Highlighter, Eraser, Line, Arrow, Box, Circle, and Inline Text directly over any app.
@@ -13,6 +13,6 @@ Screen Draw is a lightweight, native cross-platform screen overlay application t
 Grab the latest release for Windows, macOS (Apple Silicon & Intel), or Linux from the [Releases page](https://github.com/kingdouglas117/screendraw/releases).
 
 ## Building from Source (.NET 8)
-* **Windows:** Run `ScreenDraw.Native\Scripts\build_windows.bat` (and `installer.iss` with Inno Setup for `Screen Draw Setup.exe`).
+* **Windows:** Run `ScreenDraw.Native\Scripts\build_windows.bat` (and `installer.iss` with Inno Setup for `Amazing Ink Setup.exe`).
 * **macOS:** Run `./ScreenDraw.Native/Scripts/build_macos.sh osx-arm64` (or `osx-x64` for Intel Mac).
 * **Linux:** Run `./ScreenDraw.Native/Scripts/build_linux.sh`.

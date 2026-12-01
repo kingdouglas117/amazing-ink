@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="ScreenDraw.Views.SettingsWindow"
-        Title="Screen Draw - Settings"
+        Title="Amazing Ink - Settings"
         Width="425"
         Height="535"
         CanResize="False"

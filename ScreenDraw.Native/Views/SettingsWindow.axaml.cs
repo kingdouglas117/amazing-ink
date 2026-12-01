@@ -26,7 +26,7 @@ public partial class SettingsWindow : Window
         ("clear_canvas", "Clear Screen:"),
         ("toggle_hide", "Hide / Show Ink Only:"),
         ("toggle_app_hide", "Hide / Show App (Background):"),
-        ("quit_app", "Quit Screen Draw:")
+        ("quit_app", "Quit Amazing Ink:")
     ];
 
     public SettingsWindow(AppConfig currentConfig, GlobalHotkeyService hotkeys)
@@ -35,7 +35,7 @@ public partial class SettingsWindow : Window
         _hotkeys = hotkeys;
         _workingConfig = currentConfig.Clone();
 
-        Title = $"Screen Draw v{App.AppVersion} ({PlatformOverlayHelper.OsDisplayName}) - Settings";
+        Title = $"Amazing Ink v{App.AppVersion} ({PlatformOverlayHelper.OsDisplayName}) - Settings";
         UpdateHeader.Text = $"App Updates (Current: v{App.AppVersion}):";
 
         for (int row = 0; row < Actions.Length; row++)

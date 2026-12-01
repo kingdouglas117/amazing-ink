@@ -1,6 +1,6 @@
 @echo off
 cd /d "%~dp0.."
-title Build Native Screen Draw (Windows x64)
+title Build Native Amazing Ink (Windows x64)
 
 set DOTNET_EXE=dotnet
 if exist "%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe" set DOTNET_EXE=%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe
@@ -15,5 +15,5 @@ if errorlevel 1 (
 
 echo.
 echo [2/2] Done! Native binary ready at:
-echo   ScreenDraw.Native\publish\win-x64\ScreenDraw.exe
+echo   ScreenDraw.Native\publish\win-x64\AmazingInk.exe
 pause

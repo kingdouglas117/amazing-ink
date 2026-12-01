@@ -1,8 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="ScreenDraw.Views.FloatingDockWindow"
-        Title="Screen Draw"
-        Icon="avares://ScreenDraw/Assets/app_icon.ico"
+        Title="Amazing Ink"
+        Icon="avares://AmazingInk/Assets/app_icon.ico"
         SystemDecorations="None"
         TransparencyLevelHint="Transparent"
         Background="Transparent"
@@ -116,7 +116,7 @@
         <Button x:Name="HideBtn" Grid.Column="0" Margin="0,0,4,0" HorizontalAlignment="Stretch" />
         <Button x:Name="BgHideBtn" Grid.Column="1" Content="🗕" Padding="0" Margin="0,0,4,0" HorizontalAlignment="Stretch" />
         <Button x:Name="SettingsBtn" Grid.Column="2" Content="⚙️" Padding="0" Margin="0,0,4,0" HorizontalAlignment="Stretch" ToolTip.Tip="Keybinds, Klipy Key &amp; Updates" />
-        <Button x:Name="ExitBtn" Grid.Column="3" Content="✖" Padding="0" Background="#991B1B" Foreground="White" HorizontalAlignment="Stretch" ToolTip.Tip="Quit Screen Draw" />
+        <Button x:Name="ExitBtn" Grid.Column="3" Content="✖" Padding="0" Background="#991B1B" Foreground="White" HorizontalAlignment="Stretch" ToolTip.Tip="Quit Amazing Ink" />
       </Grid>
     </StackPanel>
   </Border>

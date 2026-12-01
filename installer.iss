@@ -3,13 +3,13 @@
 
 
 [Setup]
-AppName=Screen Draw
-AppVersion=5.0.0
+AppName=Amazing Ink
+AppVersion=5.0.1
 SetupIconFile=app_icon.ico
-DefaultDirName={autopf}\Screen Draw
-DefaultGroupName=Screen Draw
+DefaultDirName={autopf}\Amazing Ink
+DefaultGroupName=Amazing Ink
 OutputDir=Installer_Output
-OutputBaseFilename=Screen Draw Setup
+OutputBaseFilename=Amazing Ink Setup
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
@@ -21,11 +21,11 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "ScreenDraw.Native\publish\win-x64\ScreenDraw.exe"; DestDir: "{app}"; DestName: "Screen Draw.exe"; Flags: ignoreversion
+Source: "ScreenDraw.Native\publish\win-x64\AmazingInk.exe"; DestDir: "{app}"; DestName: "Amazing Ink.exe"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Screen Draw"; Filename: "{app}\Screen Draw.exe"
-Name: "{autodesktop}\Screen Draw"; Filename: "{app}\Screen Draw.exe"; Tasks: desktopicon
+Name: "{group}\Amazing Ink"; Filename: "{app}\Amazing Ink.exe"
+Name: "{autodesktop}\Amazing Ink"; Filename: "{app}\Amazing Ink.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Screen Draw.exe"; Description: "{cm:LaunchProgram,Screen Draw}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Amazing Ink.exe"; Description: "{cm:LaunchProgram,Amazing Ink}"; Flags: nowait postinstall skipifsilent
