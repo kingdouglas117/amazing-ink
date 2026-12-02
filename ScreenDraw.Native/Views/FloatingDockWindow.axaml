@@ -85,13 +85,27 @@
         <Button x:Name="GifBtn" Content="🎞️ GIF" Margin="3,0,0,0" HorizontalAlignment="Stretch" ToolTip.Tip="Search &amp; stamp animated Klipy GIFs" />
       </UniformGrid>
 
-      <!-- Size Row -->
-      <Grid ColumnDefinitions="36,*,*,*,*">
+      <!-- Size Slider Row -->
+      <Grid ColumnDefinitions="36,*,38" Margin="0,2">
         <TextBlock Grid.Column="0" Text="SIZE:" Foreground="#94A3B8" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" />
-        <Button x:Name="SizeSBtn" Grid.Column="1" Content="S" Margin="2,0" HorizontalAlignment="Stretch" />
-        <Button x:Name="SizeMBtn" Grid.Column="2" Content="M" Margin="2,0" HorizontalAlignment="Stretch" />
-        <Button x:Name="SizeLBtn" Grid.Column="3" Content="L" Margin="2,0" HorizontalAlignment="Stretch" />
-        <Button x:Name="SizeXLBtn" Grid.Column="4" Content="XL" Margin="2,0,0,0" HorizontalAlignment="Stretch" />
+        <Slider x:Name="SizeSlider"
+                Grid.Column="1"
+                Minimum="1"
+                Maximum="28"
+                Value="5"
+                TickFrequency="1"
+                IsSnapToTickEnabled="True"
+                VerticalAlignment="Center"
+                Margin="4,0,6,0"
+                ToolTip.Tip="Adjust pen, shape, text, emoji, and stamp size" />
+        <TextBlock x:Name="SizeValueLabel"
+                   Grid.Column="2"
+                   Text="5px"
+                   Foreground="#E2E8F0"
+                   FontSize="11"
+                   FontWeight="Bold"
+                   HorizontalAlignment="Right"
+                   VerticalAlignment="Center" />
       </Grid>
 
       <!-- Colors Row -->

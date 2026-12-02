@@ -186,21 +186,9 @@ public sealed class DrawingCanvasControl : Control
         InvalidateVisual();
     }
 
-    private float GetStampMaxDimension() => (int)PenWidth switch
-    {
-        <= 3 => 140f,
-        <= 5 => 240f,
-        <= 8 => 360f,
-        _ => 520f
-    };
+    private float GetStampMaxDimension() => Math.Clamp(80f + PenWidth * 28f, 100f, 800f);
 
-    private float GetEmojiPixelSize() => (int)PenWidth switch
-    {
-        <= 3 => 40f,
-        <= 5 => 64f,
-        <= 8 => 96f,
-        _ => 144f
-    };
+    private float GetEmojiPixelSize() => Math.Clamp(24f + PenWidth * 8f, 32f, 240f);
 
     private static SKSize ScaleKeepingAspect(float srcW, float srcH, float maxDim)
     {
@@ -408,12 +396,12 @@ public sealed class DrawingCanvasControl : Control
         {
             paint.BlendMode = SKBlendMode.Clear;
             paint.Color = SKColors.Transparent;
-            paint.StrokeWidth = 32f;
+            paint.StrokeWidth = Math.Max(16f, PenWidth * 4.5f);
         }
         else if (ActiveTool == "highlighter")
         {
             paint.Color = PenColor.WithAlpha(24);
-            paint.StrokeWidth = 22f;
+            paint.StrokeWidth = Math.Max(14f, PenWidth * 3.5f);
         }
         else
         {

@@ -17,7 +17,6 @@ public partial class FloatingDockWindow : Window
     private AppConfig _config;
     private readonly GlobalHotkeyService _hotkeys;
     private readonly Dictionary<string, Button> _toolButtons = new();
-    private readonly Dictionary<float, Button> _sizeButtons = new();
 
     private static readonly (string ToolId, string Label, string Description)[] ShapeCycleTools =
     [
@@ -79,7 +78,7 @@ public partial class FloatingDockWindow : Window
 
         UpdateButtonLabels();
         HighlightActiveTool();
-        HighlightActiveSize();
+        SelectSize((float)SizeSlider.Value);
 
         // Check for updates shortly after launch
         DispatcherTimer.RunOnce(() => _ = CheckForUpdatesAsync(manualTest: false), TimeSpan.FromMilliseconds(350));
@@ -106,15 +105,13 @@ public partial class FloatingDockWindow : Window
         EmojiBtn.Click += (_, _) => OpenEmojiPicker();
         GifBtn.Click += (_, _) => OpenGifPicker();
 
-        _sizeButtons[3f] = SizeSBtn;
-        _sizeButtons[5f] = SizeMBtn;
-        _sizeButtons[8f] = SizeLBtn;
-        _sizeButtons[12f] = SizeXLBtn;
-
-        SizeSBtn.Click += (_, _) => SelectSize(3f);
-        SizeMBtn.Click += (_, _) => SelectSize(5f);
-        SizeLBtn.Click += (_, _) => SelectSize(8f);
-        SizeXLBtn.Click += (_, _) => SelectSize(12f);
+        SizeSlider.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Slider.ValueProperty)
+            {
+                SelectSize((float)SizeSlider.Value);
+            }
+        };
     }
 
     private void WireColors()
@@ -196,8 +193,9 @@ public partial class FloatingDockWindow : Window
 
     private void SelectSize(float widthVal)
     {
-        _canvasWindow.DrawingCanvas.PenWidth = widthVal;
-        HighlightActiveSize();
+        float clamped = Math.Clamp(widthVal, 1f, 28f);
+        _canvasWindow.DrawingCanvas.PenWidth = clamped;
+        SizeValueLabel.Text = $"{(int)Math.Round(clamped)}px";
         _canvasWindow.DrawingCanvas.InvalidateVisual();
     }
 
@@ -260,23 +258,6 @@ public partial class FloatingDockWindow : Window
         {
             ShapeCycleBtn.Background = SolidColorBrush.Parse("#262938");
             ShapeCycleBtn.BorderBrush = SolidColorBrush.Parse("#33FFFFFF");
-        }
-    }
-
-    private void HighlightActiveSize()
-    {
-        foreach (var (w, btn) in _sizeButtons)
-        {
-            if (Math.Abs(w - _canvasWindow.DrawingCanvas.PenWidth) < 0.1f)
-            {
-                btn.Background = SolidColorBrush.Parse("#4F46E5");
-                btn.BorderBrush = SolidColorBrush.Parse("#818CF8");
-            }
-            else
-            {
-                btn.Background = SolidColorBrush.Parse("#262938");
-                btn.BorderBrush = SolidColorBrush.Parse("#33FFFFFF");
-            }
         }
     }
 
