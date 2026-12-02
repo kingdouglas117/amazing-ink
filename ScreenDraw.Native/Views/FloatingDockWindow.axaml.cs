@@ -193,7 +193,7 @@ public partial class FloatingDockWindow : Window
 
     private void SelectSize(float widthVal)
     {
-        float clamped = Math.Clamp(widthVal, 1f, 28f);
+        float clamped = Math.Clamp(widthVal, 1f, 100f);
         _canvasWindow.DrawingCanvas.PenWidth = clamped;
         SizeValueLabel.Text = $"{(int)Math.Round(clamped)}px";
         _canvasWindow.DrawingCanvas.InvalidateVisual();

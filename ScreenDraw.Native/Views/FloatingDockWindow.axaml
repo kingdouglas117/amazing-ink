@@ -86,18 +86,18 @@
       </UniformGrid>
 
       <!-- Size Slider Row -->
-      <Grid ColumnDefinitions="36,*,38" Margin="0,2">
+      <Grid ColumnDefinitions="36,*,44" Margin="0,2">
         <TextBlock Grid.Column="0" Text="SIZE:" Foreground="#94A3B8" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" />
         <Slider x:Name="SizeSlider"
                 Grid.Column="1"
                 Minimum="1"
-                Maximum="28"
+                Maximum="100"
                 Value="5"
                 TickFrequency="1"
                 IsSnapToTickEnabled="True"
                 VerticalAlignment="Center"
                 Margin="4,0,6,0"
-                ToolTip.Tip="Adjust pen, shape, text, emoji, and stamp size" />
+                ToolTip.Tip="Adjust pen, shape, text, emoji, and stamp size (1px–100px)" />
         <TextBlock x:Name="SizeValueLabel"
                    Grid.Column="2"
                    Text="5px"
