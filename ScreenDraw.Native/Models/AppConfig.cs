@@ -34,6 +34,7 @@ public sealed class AppConfig
     {
         ["toggle_mode"] = "insert",
         ["cycle_shape"] = "f2",
+        ["toggle_dock_hide"] = "f3",
         ["clear_canvas"] = "delete",
         ["undo_stroke"] = "home",
         ["toggle_hide"] = "page up",

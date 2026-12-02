@@ -36,6 +36,7 @@ public partial class FloatingDockWindow : Window
     private UpdateManifest? _latestUpdate;
     private TrayIcon? _trayIcon;
     private bool _appHiddenToBg;
+    private bool _dockOnlyHidden;
 
     public FloatingDockWindow(CanvasOverlayWindow canvasWindow)
     {
@@ -117,7 +118,7 @@ public partial class FloatingDockWindow : Window
 
     private void WireColors()
     {
-        string[] palette = ["#FF3B30", "#FFCC00", "#34C759", "#007AFF", "#AF52DE", "#FFFFFF"];
+        string[] palette = ["#FF3B30", "#FFCC00", "#34C759", "#007AFF", "#AF52DE", "#FFFFFF", "#111827"];
         foreach (var hex in palette)
         {
             var btn = new Button
@@ -142,7 +143,9 @@ public partial class FloatingDockWindow : Window
         ModeBtn.Click += (_, _) => ToggleMode();
         UndoBtn.Click += (_, _) => _canvasWindow.DrawingCanvas.Undo();
         ClearBtn.Click += (_, _) => _canvasWindow.DrawingCanvas.Clear();
+        BoardBtn.Click += (_, _) => ToggleWhiteboard();
         HideBtn.Click += (_, _) => ToggleInkVisibility();
+        DockHideBtn.Click += (_, _) => ToggleDockOnlyVisibility();
         BgHideBtn.Click += (_, _) => ToggleAppBackground();
         SettingsBtn.Click += (_, _) => OpenSettings();
         ExitBtn.Click += (_, _) => QuitApp();
@@ -171,6 +174,7 @@ public partial class FloatingDockWindow : Window
         {
             case "toggle_mode": ToggleMode(); break;
             case "cycle_shape": CycleShapeOrTextTool(); break;
+            case "toggle_dock_hide": ToggleDockOnlyVisibility(); break;
             case "clear_canvas": _canvasWindow.DrawingCanvas.Clear(); break;
             case "undo_stroke": _canvasWindow.DrawingCanvas.Undo(); break;
             case "toggle_hide": ToggleInkVisibility(); break;
@@ -295,10 +299,13 @@ public partial class FloatingDockWindow : Window
         try
         {
             var menu = new NativeMenu();
-            var toggleItem = new NativeMenuItem("Show / Hide Amazing Ink");
+            var dockItem = new NativeMenuItem("Show / Hide Floating Dock");
+            dockItem.Click += (_, _) => Dispatcher.UIThread.Post(ToggleDockOnlyVisibility);
+            var toggleItem = new NativeMenuItem("Show / Hide Entire App");
             toggleItem.Click += (_, _) => Dispatcher.UIThread.Post(ToggleAppBackground);
             var quitItem = new NativeMenuItem("Quit Amazing Ink");
             quitItem.Click += (_, _) => Dispatcher.UIThread.Post(QuitApp);
+            menu.Add(dockItem);
             menu.Add(toggleItem);
             menu.Add(new NativeMenuItemSeparator());
             menu.Add(quitItem);
@@ -306,11 +313,17 @@ public partial class FloatingDockWindow : Window
             _trayIcon = new TrayIcon
             {
                 Icon = Icon,
-                ToolTipText = "Amazing Ink — Click or press hotkey to show/hide",
+                ToolTipText = "Amazing Ink — Click to show/hide",
                 Menu = menu,
                 IsVisible = true
             };
-            _trayIcon.Clicked += (_, _) => Dispatcher.UIThread.Post(ToggleAppBackground);
+            _trayIcon.Clicked += (_, _) => Dispatcher.UIThread.Post(() =>
+            {
+                if (_dockOnlyHidden)
+                    ToggleDockOnlyVisibility();
+                else
+                    ToggleAppBackground();
+            });
         }
         catch
         {
@@ -318,9 +331,54 @@ public partial class FloatingDockWindow : Window
         }
     }
 
+    private void ToggleWhiteboard()
+    {
+        bool nextState = !_canvasWindow.DrawingCanvas.WhiteboardEnabled;
+        _canvasWindow.DrawingCanvas.WhiteboardEnabled = nextState;
+
+        if (nextState)
+        {
+            // Switch white pen to black automatically so strokes are visible on the white board
+            if (_canvasWindow.DrawingCanvas.PenColor == SKColors.White)
+                _canvasWindow.DrawingCanvas.PenColor = SKColor.Parse("#111827");
+            if (!_canvasWindow.DrawingCanvas.DrawingEnabled)
+                ToggleMode();
+        }
+
+        UpdateButtonLabels();
+        _canvasWindow.DrawingCanvas.InvalidateVisual();
+    }
+
+    private void ToggleDockOnlyVisibility()
+    {
+        if (_appHiddenToBg)
+        {
+            RestoreFromBackground();
+            return;
+        }
+
+        if (!_dockOnlyHidden && IsVisible)
+        {
+            _dockOnlyHidden = true;
+            _settingsWindow?.Hide();
+            _emojiPicker?.Hide();
+            _gifPicker?.Hide();
+            _updateWindow?.Hide();
+            Hide();
+        }
+        else
+        {
+            _dockOnlyHidden = false;
+            Show();
+            WindowState = WindowState.Normal;
+            Activate();
+        }
+    }
+
     private void HideToBackground()
     {
         _appHiddenToBg = true;
+        _dockOnlyHidden = false;
         _canvasWindow.CancelInlineText();
         _settingsWindow?.Hide();
         _emojiPicker?.Hide();
@@ -333,6 +391,7 @@ public partial class FloatingDockWindow : Window
     private void RestoreFromBackground()
     {
         _appHiddenToBg = false;
+        _dockOnlyHidden = false;
         _canvasWindow.Show();
         _canvasWindow.SetClickThrough(!_canvasWindow.DrawingCanvas.DrawingEnabled);
         Show();
@@ -358,6 +417,7 @@ public partial class FloatingDockWindow : Window
         string uKey = GlobalHotkeyService.ShortKeyLabel(_config.Binds.GetValueOrDefault("undo_stroke", "home"));
         string cKey = GlobalHotkeyService.ShortKeyLabel(_config.Binds.GetValueOrDefault("clear_canvas", "delete"));
         string hKey = GlobalHotkeyService.ShortKeyLabel(_config.Binds.GetValueOrDefault("toggle_hide", "page up"));
+        string dKey = GlobalHotkeyService.ShortKeyLabel(_config.Binds.GetValueOrDefault("toggle_dock_hide", "f3"));
         string bgKey = GlobalHotkeyService.ShortKeyLabel(_config.Binds.GetValueOrDefault("toggle_app_hide", "page down"));
 
         if (_canvasWindow.DrawingCanvas.DrawingEnabled)
@@ -371,10 +431,26 @@ public partial class FloatingDockWindow : Window
             ModeBtn.Background = SolidColorBrush.Parse("#059669");
         }
 
+        if (_canvasWindow.DrawingCanvas.WhiteboardEnabled)
+        {
+            BoardBtn.Content = "⬜ Board ON";
+            BoardBtn.Background = SolidColorBrush.Parse("#F8FAFC");
+            BoardBtn.Foreground = SolidColorBrush.Parse("#0F172A");
+            BoardBtn.BorderBrush = SolidColorBrush.Parse("#38BDF8");
+        }
+        else
+        {
+            BoardBtn.Content = "⬜ Board";
+            BoardBtn.Background = SolidColorBrush.Parse("#262938");
+            BoardBtn.Foreground = SolidColorBrush.Parse("#F1F5F9");
+            BoardBtn.BorderBrush = SolidColorBrush.Parse("#33FFFFFF");
+        }
+
         UndoBtn.Content = $"↩ Undo ({uKey})";
         ClearBtn.Content = $"🗑️ Clear ({cKey})";
         string stateWord = _canvasWindow.DrawingCanvas.InkVisible ? "Hide Ink" : "Show Ink";
         HideBtn.Content = $"👁️ {stateWord} ({hKey})";
+        ToolTip.SetTip(DockHideBtn, $"Hide floating dock only — keep drawings on screen ({dKey})");
         ToolTip.SetTip(BgHideBtn, $"Hide/Show entire app to background ({bgKey})");
         UpdateShapeCycleButton();
     }

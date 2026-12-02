@@ -45,6 +45,7 @@ public sealed class DrawingCanvasControl : Control
 
     public bool DrawingEnabled { get; set; } = true;
     public bool InkVisible { get; set; } = true;
+    public bool WhiteboardEnabled { get; set; } = false;
     public string ActiveTool { get; set; } = "pen";
     public SKColor PenColor { get; set; } = SKColor.Parse("#FF3B30");
     public float PenWidth { get; set; } = 5f;
@@ -500,9 +501,13 @@ public sealed class DrawingCanvasControl : Control
 
     private void RenderToSkia(SKCanvas canvas)
     {
-        // Keep 1/255 alpha tint in Draw Mode so Windows/macOS/Linux register pointer hits across the full screen
-        if (DrawingEnabled)
+        if (WhiteboardEnabled)
         {
+            canvas.DrawColor(SKColors.White);
+        }
+        else if (DrawingEnabled)
+        {
+            // Keep 1/255 alpha tint in Draw Mode so Windows/macOS/Linux register pointer hits across the full screen
             canvas.DrawColor(new SKColor(0, 0, 0, 1));
         }
 

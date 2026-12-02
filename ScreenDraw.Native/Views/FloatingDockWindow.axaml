@@ -95,20 +95,22 @@
       </Grid>
 
       <!-- Colors Row -->
-      <UniformGrid x:Name="ColorsRow" Columns="6" Margin="4,2" />
+      <UniformGrid x:Name="ColorsRow" Columns="7" Margin="4,2" />
 
-      <!-- Undo / Clear Row -->
-      <UniformGrid Columns="2">
+      <!-- Undo / Clear / Whiteboard Row -->
+      <UniformGrid Columns="3">
         <Button x:Name="UndoBtn" Margin="0,0,3,0" HorizontalAlignment="Stretch" />
-        <Button x:Name="ClearBtn" Margin="3,0,0,0" HorizontalAlignment="Stretch" />
+        <Button x:Name="ClearBtn" Margin="2,0" HorizontalAlignment="Stretch" />
+        <Button x:Name="BoardBtn" Content="⬜ Board" Margin="3,0,0,0" HorizontalAlignment="Stretch" ToolTip.Tip="Toggle full-screen Whiteboard mode" />
       </UniformGrid>
 
-      <!-- Bottom Row: Hide Ink / Minimize / Settings / Exit -->
-      <Grid ColumnDefinitions="*,34,34,34">
+      <!-- Bottom Row: Hide Ink / Hide Dock Only / Hide App to Background / Settings / Exit -->
+      <Grid ColumnDefinitions="*,34,34,34,34">
         <Button x:Name="HideBtn" Grid.Column="0" Margin="0,0,4,0" HorizontalAlignment="Stretch" />
-        <Button x:Name="BgHideBtn" Grid.Column="1" Content="🗕" Padding="0" Margin="0,0,4,0" HorizontalAlignment="Stretch" />
-        <Button x:Name="SettingsBtn" Grid.Column="2" Content="⚙️" Padding="0" Margin="0,0,4,0" HorizontalAlignment="Stretch" ToolTip.Tip="Keybinds, Klipy Key &amp; Updates" />
-        <Button x:Name="ExitBtn" Grid.Column="3" Content="✖" Padding="0" Background="#991B1B" Foreground="White" HorizontalAlignment="Stretch" ToolTip.Tip="Quit Amazing Ink" />
+        <Button x:Name="DockHideBtn" Grid.Column="1" Content="◧" Padding="0" Margin="0,0,4,0" HorizontalAlignment="Stretch" />
+        <Button x:Name="BgHideBtn" Grid.Column="2" Content="🗕" Padding="0" Margin="0,0,4,0" HorizontalAlignment="Stretch" />
+        <Button x:Name="SettingsBtn" Grid.Column="3" Content="⚙️" Padding="0" Margin="0,0,4,0" HorizontalAlignment="Stretch" ToolTip.Tip="Keybinds, Klipy Key &amp; Updates" />
+        <Button x:Name="ExitBtn" Grid.Column="4" Content="✖" Padding="0" Background="#991B1B" Foreground="White" HorizontalAlignment="Stretch" ToolTip.Tip="Quit Amazing Ink" />
       </Grid>
     </StackPanel>
   </Border>

@@ -23,6 +23,7 @@ public partial class SettingsWindow : Window
     [
         ("toggle_mode", "Draw / Cursor Mode:"),
         ("cycle_shape", "Cycle Shapes / Text:"),
+        ("toggle_dock_hide", "Hide / Show Dock Only:"),
         ("undo_stroke", "Undo Last Stroke:"),
         ("clear_canvas", "Clear Screen:"),
         ("toggle_hide", "Hide / Show Ink Only:"),
