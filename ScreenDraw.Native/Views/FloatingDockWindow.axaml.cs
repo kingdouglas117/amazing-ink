@@ -34,6 +34,7 @@ public partial class FloatingDockWindow : Window
     private SettingsWindow? _settingsWindow;
     private UpdateWindow? _updateWindow;
     private UpdateManifest? _latestUpdate;
+    private TrayIcon? _trayIcon;
     private bool _appHiddenToBg;
 
     public FloatingDockWindow(CanvasOverlayWindow canvasWindow)
@@ -62,19 +63,14 @@ public partial class FloatingDockWindow : Window
         {
             if (e.Property == WindowStateProperty)
             {
-                if (WindowState == WindowState.Minimized)
+                if (WindowState == WindowState.Minimized && !_appHiddenToBg)
                 {
-                    _appHiddenToBg = true;
-                    _canvasWindow.Hide();
-                }
-                else
-                {
-                    _appHiddenToBg = false;
-                    _canvasWindow.Show();
-                    Activate();
+                    HideToBackground();
                 }
             }
         };
+
+        SetupTrayIcon();
 
         _hotkeys.ActionTriggered += action => Dispatcher.UIThread.Post(() => HandleHotkeyAction(action));
         _hotkeys.Start();
@@ -294,24 +290,65 @@ public partial class FloatingDockWindow : Window
         _canvasWindow.DrawingCanvas.InvalidateVisual();
     }
 
+    private void SetupTrayIcon()
+    {
+        try
+        {
+            var menu = new NativeMenu();
+            var toggleItem = new NativeMenuItem("Show / Hide Amazing Ink");
+            toggleItem.Click += (_, _) => Dispatcher.UIThread.Post(ToggleAppBackground);
+            var quitItem = new NativeMenuItem("Quit Amazing Ink");
+            quitItem.Click += (_, _) => Dispatcher.UIThread.Post(QuitApp);
+            menu.Add(toggleItem);
+            menu.Add(new NativeMenuItemSeparator());
+            menu.Add(quitItem);
+
+            _trayIcon = new TrayIcon
+            {
+                Icon = Icon,
+                ToolTipText = "Amazing Ink — Click or press hotkey to show/hide",
+                Menu = menu,
+                IsVisible = true
+            };
+            _trayIcon.Clicked += (_, _) => Dispatcher.UIThread.Post(ToggleAppBackground);
+        }
+        catch
+        {
+            // Ignore tray setup errors on headless/restricted desktops
+        }
+    }
+
+    private void HideToBackground()
+    {
+        _appHiddenToBg = true;
+        _canvasWindow.CancelInlineText();
+        _settingsWindow?.Hide();
+        _emojiPicker?.Hide();
+        _gifPicker?.Hide();
+        _updateWindow?.Hide();
+        _canvasWindow.Hide();
+        Hide();
+    }
+
+    private void RestoreFromBackground()
+    {
+        _appHiddenToBg = false;
+        _canvasWindow.Show();
+        _canvasWindow.SetClickThrough(!_canvasWindow.DrawingCanvas.DrawingEnabled);
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+    }
+
     private void ToggleAppBackground()
     {
-        if (!_appHiddenToBg && WindowState != WindowState.Minimized)
+        if (!_appHiddenToBg && IsVisible && WindowState != WindowState.Minimized)
         {
-            _appHiddenToBg = true;
-            _canvasWindow.CancelInlineText();
-            _settingsWindow?.Hide();
-            _emojiPicker?.Hide();
-            _gifPicker?.Hide();
-            _canvasWindow.Hide();
-            WindowState = WindowState.Minimized;
+            HideToBackground();
         }
         else
         {
-            _appHiddenToBg = false;
-            _canvasWindow.Show();
-            WindowState = WindowState.Normal;
-            Activate();
+            RestoreFromBackground();
         }
     }
 
@@ -569,6 +606,7 @@ public partial class FloatingDockWindow : Window
 
     private void QuitApp()
     {
+        _trayIcon?.Dispose();
         _hotkeys.Dispose();
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {

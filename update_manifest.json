@@ -1,8 +1,8 @@
 {
-  "version": "5.0.4",
-  "notes": "• Added customizable global keybind (default: F2) to cycle Shapes & Text (Line → Arrow → Box → Circle → Text)\n• Remappable in Settings with live button tooltip sync",
+  "version": "5.0.5",
+  "notes": "• True minimize-to-background: pressing the hide/show keybind (default: Page Down) or minimizing now hides Amazing Ink completely to the background/system tray\n• Added native system tray / menu bar icon (click to show/hide, right-click to quit)\n• Preserves Draw/Cursor click-through state when restoring from background",
   "download_url": "https://kingdouglas117.github.io/amazing-ink/screen_draw.pyw",
-  "exe_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.4/Amazing_Ink_v5.0.4.exe",
-  "mac_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.4/Amazing_Ink_v5.0.4_mac_arm64",
-  "linux_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.4/Amazing_Ink_v5.0.4_linux_x64"
+  "exe_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.5/Amazing_Ink_v5.0.5.exe",
+  "mac_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.5/Amazing_Ink_v5.0.5_mac_arm64",
+  "linux_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.5/Amazing_Ink_v5.0.5_linux_x64"
 }
