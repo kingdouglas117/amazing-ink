@@ -1,8 +1,8 @@
 {
-  "version": "5.0.7",
-  "notes": "• Fixed Windows in-app self-updater (PowerShell Wait-Process swap so updates apply cleanly every time)\n• Includes Whiteboard mode (⬜ Board) + Black ink color dot\n• Includes Hide Floating Dock Only button (◧ / F3) keeping drawings visible on screen",
+  "version": "5.0.8",
+  "notes": "• Hiding the floating dock (◧ / F3) now automatically turns click-through ON so you can click apps behind your drawings, and restores Draw Mode when you show the dock again\n• Includes Whiteboard mode, Klipy animated GIFs, Emoji Stamp & reliable in-app self-updater",
   "download_url": "https://kingdouglas117.github.io/amazing-ink/screen_draw.pyw",
-  "exe_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.7/Amazing_Ink_v5.0.7.exe",
-  "mac_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.7/Amazing_Ink_v5.0.7_mac_arm64",
-  "linux_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.7/Amazing_Ink_v5.0.7_linux_x64"
+  "exe_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.8/Amazing_Ink_v5.0.8.exe",
+  "mac_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.8/Amazing_Ink_v5.0.8_mac_arm64",
+  "linux_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.8/Amazing_Ink_v5.0.8_linux_x64"
 }
