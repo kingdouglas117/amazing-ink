@@ -4,7 +4,7 @@
 
 [Setup]
 AppName=Amazing Ink
-AppVersion=5.0.3
+AppVersion=5.0.4
 SetupIconFile=app_icon.ico
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\Amazing Ink

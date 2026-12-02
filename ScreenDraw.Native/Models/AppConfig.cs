@@ -33,6 +33,7 @@ public sealed class AppConfig
     public static Dictionary<string, string> DefaultBinds() => new(StringComparer.OrdinalIgnoreCase)
     {
         ["toggle_mode"] = "insert",
+        ["cycle_shape"] = "f2",
         ["clear_canvas"] = "delete",
         ["undo_stroke"] = "home",
         ["toggle_hide"] = "page up",

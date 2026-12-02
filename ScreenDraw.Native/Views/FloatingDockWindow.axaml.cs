@@ -174,6 +174,7 @@ public partial class FloatingDockWindow : Window
         switch (action)
         {
             case "toggle_mode": ToggleMode(); break;
+            case "cycle_shape": CycleShapeOrTextTool(); break;
             case "clear_canvas": _canvasWindow.DrawingCanvas.Clear(); break;
             case "undo_stroke": _canvasWindow.DrawingCanvas.Undo(); break;
             case "toggle_hide": ToggleInkVisibility(); break;
@@ -226,8 +227,9 @@ public partial class FloatingDockWindow : Window
     private void UpdateShapeCycleButton()
     {
         var entry = ShapeCycleTools[_shapeCycleIndex];
+        string keyLabel = GlobalHotkeyService.ShortKeyLabel(_config.Binds.GetValueOrDefault("cycle_shape", "f2"));
         ShapeCycleBtn.Content = $"{entry.Label} ↻";
-        ToolTip.SetTip(ShapeCycleBtn, $"{entry.Description} — Click again to cycle: Line → Arrow → Box → Circle → Text");
+        ToolTip.SetTip(ShapeCycleBtn, $"{entry.Description} ({keyLabel}) — Click or press {keyLabel} to cycle: Line → Arrow → Box → Circle → Text");
     }
 
     private void HighlightActiveTool()
@@ -337,6 +339,7 @@ public partial class FloatingDockWindow : Window
         string stateWord = _canvasWindow.DrawingCanvas.InkVisible ? "Hide Ink" : "Show Ink";
         HideBtn.Content = $"👁️ {stateWord} ({hKey})";
         ToolTip.SetTip(BgHideBtn, $"Hide/Show entire app to background ({bgKey})");
+        UpdateShapeCycleButton();
     }
 
     private async Task ChooseImageFileAsync()

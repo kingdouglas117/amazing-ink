@@ -3,7 +3,7 @@
         x:Class="ScreenDraw.Views.SettingsWindow"
         Title="Amazing Ink - Settings"
         Width="425"
-        Height="535"
+        Height="570"
         CanResize="False"
         Topmost="True"
         Background="#161822">
@@ -15,7 +15,7 @@
                FontWeight="Bold"
                Margin="0,0,0,8" />
 
-    <Grid x:Name="KeybindsGrid" Grid.Row="1" ColumnDefinitions="*,145" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,12" />
+    <Grid x:Name="KeybindsGrid" Grid.Row="1" ColumnDefinitions="*,145" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,12" />
 
     <TextBlock x:Name="UpdateHeader"
                Grid.Row="2"

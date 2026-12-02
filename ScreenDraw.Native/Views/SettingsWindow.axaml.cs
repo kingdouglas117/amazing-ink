@@ -22,6 +22,7 @@ public partial class SettingsWindow : Window
     private static readonly (string Key, string Label)[] Actions =
     [
         ("toggle_mode", "Draw / Cursor Mode:"),
+        ("cycle_shape", "Cycle Shapes / Text:"),
         ("undo_stroke", "Undo Last Stroke:"),
         ("clear_canvas", "Clear Screen:"),
         ("toggle_hide", "Hide / Show Ink Only:"),
