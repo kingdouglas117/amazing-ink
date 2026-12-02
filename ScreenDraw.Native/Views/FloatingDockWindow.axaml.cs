@@ -37,6 +37,7 @@ public partial class FloatingDockWindow : Window
     private TrayIcon? _trayIcon;
     private bool _appHiddenToBg;
     private bool _dockOnlyHidden;
+    private bool _restoreDrawModeOnDockShow;
 
     public FloatingDockWindow(CanvasOverlayWindow canvasWindow)
     {
@@ -360,6 +361,10 @@ public partial class FloatingDockWindow : Window
         if (!_dockOnlyHidden && IsVisible)
         {
             _dockOnlyHidden = true;
+            _restoreDrawModeOnDockShow = _canvasWindow.DrawingCanvas.DrawingEnabled;
+            _canvasWindow.CancelInlineText();
+            _canvasWindow.SetClickThrough(true);
+            UpdateButtonLabels();
             _settingsWindow?.Hide();
             _emojiPicker?.Hide();
             _gifPicker?.Hide();
@@ -369,6 +374,12 @@ public partial class FloatingDockWindow : Window
         else
         {
             _dockOnlyHidden = false;
+            if (_restoreDrawModeOnDockShow)
+            {
+                _canvasWindow.SetClickThrough(false);
+                _restoreDrawModeOnDockShow = false;
+            }
+            UpdateButtonLabels();
             Show();
             WindowState = WindowState.Normal;
             Activate();
