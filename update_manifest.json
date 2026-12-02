@@ -1,8 +1,8 @@
 {
-  "version": "5.0.8",
-  "notes": "• Hiding the floating dock (◧ / F3) now automatically turns click-through ON so you can click apps behind your drawings, and restores Draw Mode when you show the dock again\n• Includes Whiteboard mode, Klipy animated GIFs, Emoji Stamp & reliable in-app self-updater",
+  "version": "5.0.9",
+  "notes": "• Replaced S / M / L / XL size buttons with a smooth 1px–28px size slider + live px readout\n• Pen, Highlighter, Eraser, Shapes, Text, Emojis, and Image/GIF stamps all scale smoothly with the slider",
   "download_url": "https://kingdouglas117.github.io/amazing-ink/screen_draw.pyw",
-  "exe_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.8/Amazing_Ink_v5.0.8.exe",
-  "mac_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.8/Amazing_Ink_v5.0.8_mac_arm64",
-  "linux_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.8/Amazing_Ink_v5.0.8_linux_x64"
+  "exe_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.9/Amazing_Ink_v5.0.9.exe",
+  "mac_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.9/Amazing_Ink_v5.0.9_mac_arm64",
+  "linux_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.9/Amazing_Ink_v5.0.9_linux_x64"
 }
