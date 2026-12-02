@@ -160,26 +160,34 @@ public static class UpdateService
             {
                 var targetDir = Path.GetDirectoryName(targetExePath) ?? "";
                 bool needsElevation = !string.IsNullOrEmpty(targetDir) && !CanWriteToDirectory(targetDir);
+                int currentPid = Environment.ProcessId;
 
-                var batPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "_sd_updater.bat");
-                var bat = "@echo off\r\n" +
-                          "setlocal\r\n" +
-                          "for /L %%i in (1,1,15) do (\r\n" +
-                          "  timeout /t 1 /nobreak >nul\r\n" +
-                          $"  move /Y \"{stagedPath}\" \"{targetExePath}\" >nul 2>&1\r\n" +
-                          "  if not errorlevel 1 goto done\r\n" +
-                          ")\r\n" +
-                          ":done\r\n" +
-                          $"start \"\" \"{targetExePath}\"\r\n" +
-                          "del \"%~f0\"\r\n";
-                File.WriteAllText(batPath, bat);
+                var psPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "_sd_updater.ps1");
+                string Esc(string s) => s.Replace("'", "''");
+                var psScript =
+                    $"$oldPid = {currentPid}\r\n" +
+                    $"$staged = '{Esc(stagedPath)}'\r\n" +
+                    $"$target = '{Esc(targetExePath)}'\r\n" +
+                    "try { Wait-Process -Id $oldPid -Timeout 6 -ErrorAction SilentlyContinue } catch {}\r\n" +
+                    "try { Stop-Process -Id $oldPid -Force -ErrorAction SilentlyContinue } catch {}\r\n" +
+                    "for ($i = 0; $i -lt 30; $i++) {\r\n" +
+                    "  Start-Sleep -Milliseconds 300\r\n" +
+                    "  try {\r\n" +
+                    "    Move-Item -LiteralPath $staged -Destination $target -Force -ErrorAction Stop\r\n" +
+                    "    break\r\n" +
+                    "  } catch {}\r\n" +
+                    "}\r\n" +
+                    "Start-Process -FilePath $target\r\n" +
+                    "Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue\r\n";
+                File.WriteAllText(psPath, psScript);
 
+                var args = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{psPath}\"";
                 if (needsElevation)
                 {
                     Process.Start(new ProcessStartInfo
                     {
-                        FileName = "cmd.exe",
-                        Arguments = $"/c \"{batPath}\"",
+                        FileName = "powershell.exe",
+                        Arguments = args,
                         Verb = "runas",
                         UseShellExecute = true,
                         WindowStyle = ProcessWindowStyle.Hidden
@@ -189,8 +197,8 @@ public static class UpdateService
                 {
                     Process.Start(new ProcessStartInfo
                     {
-                        FileName = "cmd.exe",
-                        Arguments = $"/c \"{batPath}\"",
+                        FileName = "powershell.exe",
+                        Arguments = args,
                         CreateNoWindow = true,
                         UseShellExecute = false
                     });

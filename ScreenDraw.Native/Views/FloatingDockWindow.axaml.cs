@@ -688,9 +688,6 @@ public partial class FloatingDockWindow : Window
         {
             desktop.Shutdown();
         }
-        else
-        {
-            Environment.Exit(0);
-        }
+        Environment.Exit(0);
     }
 }
