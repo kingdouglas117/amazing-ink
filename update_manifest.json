@@ -1,8 +1,8 @@
 {
-  "version": "5.0.6",
-  "notes": "• New Whiteboard mode (⬜ Board) + Black ink color dot (auto-switches white ink to black when turning Whiteboard ON)\n• New Hide Floating Dock Only button (◧) & global keybind (default: F3) — hides the dock while keeping your drawings & GIFs on screen\n• System tray menu now lets you toggle Floating Dock Only or Entire App",
+  "version": "5.0.7",
+  "notes": "• Fixed Windows in-app self-updater (PowerShell Wait-Process swap so updates apply cleanly every time)\n• Includes Whiteboard mode (⬜ Board) + Black ink color dot\n• Includes Hide Floating Dock Only button (◧ / F3) keeping drawings visible on screen",
   "download_url": "https://kingdouglas117.github.io/amazing-ink/screen_draw.pyw",
-  "exe_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.6/Amazing_Ink_v5.0.6.exe",
-  "mac_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.6/Amazing_Ink_v5.0.6_mac_arm64",
-  "linux_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.6/Amazing_Ink_v5.0.6_linux_x64"
+  "exe_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.7/Amazing_Ink_v5.0.7.exe",
+  "mac_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.7/Amazing_Ink_v5.0.7_mac_arm64",
+  "linux_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.7/Amazing_Ink_v5.0.7_linux_x64"
 }
