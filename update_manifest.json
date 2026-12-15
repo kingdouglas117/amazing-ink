@@ -1,8 +1,8 @@
 {
-  "version": "5.0.10",
-  "notes": "• Increased size slider max to 100px (1px–100px range)\n• Balanced scaling across Pen, Highlighter, Eraser, Shapes, Text, Emojis, and Image/GIF stamps",
+  "version": "5.0.11",
+  "notes": "Expanded drawing and stamp sizes up to 500px. Added mouse-wheel hotkeys, including size adjustment.",
   "download_url": "https://kingdouglas117.github.io/amazing-ink/screen_draw.pyw",
-  "exe_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.10/Amazing_Ink_v5.0.10.exe",
-  "mac_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.10/Amazing_Ink_v5.0.10_mac_arm64",
-  "linux_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.10/Amazing_Ink_v5.0.10_linux_x64"
+  "exe_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.11/Amazing_Ink_v5.0.11.exe",
+  "mac_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.11/Amazing_Ink_v5.0.11_mac_arm64",
+  "linux_download_url": "https://github.com/kingdouglas117/amazing-ink/releases/download/v5.0.11/Amazing_Ink_v5.0.11_linux_x64"
 }
