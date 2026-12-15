@@ -22,7 +22,7 @@ if sys.platform == "win32":
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QLabel, QFrame, QDialog, QGridLayout, QLineEdit, QMessageBox,
-    QFileDialog, QScrollArea, QSizePolicy
+    QFileDialog, QScrollArea, QSizePolicy, QColorDialog
 )
 from PyQt6.QtCore import (
     Qt, QPoint, QPointF, QRect, QSize, QTimer, pyqtSignal, QObject,
@@ -2173,6 +2173,10 @@ class FloatingDock(QWidget):
             c_btn.setStyleSheet(f"background-color: {hex_code}; border-radius: 11px; border: 1px solid white;")
             c_btn.clicked.connect(lambda _, c=hex_code: self.select_color(c))
             colors_row.addWidget(c_btn)
+        wheel_btn = QPushButton("🎨 Wheel")
+        wheel_btn.setToolTip("Choose any drawing color")
+        wheel_btn.clicked.connect(self.open_color_wheel)
+        colors_row.addWidget(wheel_btn)
         self.card_layout.addLayout(colors_row)
 
         # Undo / Clear Row
@@ -2601,6 +2605,11 @@ class FloatingDock(QWidget):
             self.highlight_active_tool()
         if not self.canvas.drawing_enabled:
             self.toggle_mode()
+
+    def open_color_wheel(self):
+        color = QColorDialog.getColor(self.canvas.pen_color, self, "Choose drawing color")
+        if color.isValid():
+            self.select_color(color.name())
 
     def toggle_ink_visibility(self):
         self.canvas.ink_visible = not self.canvas.ink_visible

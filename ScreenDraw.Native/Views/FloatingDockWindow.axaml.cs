@@ -73,6 +73,7 @@ public partial class FloatingDockWindow : Window
 
         SetupTrayIcon();
 
+        _hotkeys.ShouldAllowWheelHotkeys = () => _canvasWindow.DrawingCanvas.DrawingEnabled && !_appHiddenToBg;
         _hotkeys.ActionTriggered += action => Dispatcher.UIThread.Post(() => HandleHotkeyAction(action));
         _hotkeys.Start();
 
@@ -173,6 +174,8 @@ public partial class FloatingDockWindow : Window
             case "toggle_mode": ToggleMode(); break;
             case "cycle_shape": CycleShapeOrTextTool(); break;
             case "toggle_dock_hide": ToggleDockOnlyVisibility(); break;
+            case "size_down": StepSize(-1); break;
+            case "size_up": StepSize(1); break;
             case "clear_canvas": _canvasWindow.DrawingCanvas.Clear(); break;
             case "undo_stroke": _canvasWindow.DrawingCanvas.Undo(); break;
             case "toggle_hide": ToggleInkVisibility(); break;
@@ -191,9 +194,17 @@ public partial class FloatingDockWindow : Window
         _canvasWindow.DrawingCanvas.InvalidateVisual();
     }
 
+    private void StepSize(int direction)
+    {
+        float current = _canvasWindow.DrawingCanvas.PenWidth;
+        float step = current < 20f ? 2f : current < 100f ? 5f : 20f;
+        float next = Math.Clamp(current + direction * step, 1f, 500f);
+        SizeSlider.Value = next;
+    }
+
     private void SelectSize(float widthVal)
     {
-        float clamped = Math.Clamp(widthVal, 1f, 100f);
+        float clamped = Math.Clamp(widthVal, 1f, 500f);
         _canvasWindow.DrawingCanvas.PenWidth = clamped;
         SizeValueLabel.Text = $"{(int)Math.Round(clamped)}px";
         _canvasWindow.DrawingCanvas.InvalidateVisual();

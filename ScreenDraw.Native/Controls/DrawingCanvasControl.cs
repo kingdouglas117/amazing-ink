@@ -158,7 +158,7 @@ public sealed class DrawingCanvasControl : Control
         if (_inkBitmap == null) return;
 
         using var canvas = new SKCanvas(_inkBitmap);
-        float fontSize = Math.Clamp(16f + PenWidth * 1.8f, 16f, 180f);
+        float fontSize = Math.Clamp(16f + PenWidth * 0.9f, 16f, 260f);
         var typeface = SKTypeface.FromFamilyName(
             OperatingSystem.IsMacOS() ? "Helvetica Neue" :
             OperatingSystem.IsWindows() ? "Segoe UI" : "Sans Serif",
@@ -186,9 +186,9 @@ public sealed class DrawingCanvasControl : Control
         InvalidateVisual();
     }
 
-    private float GetStampMaxDimension() => Math.Clamp(120f + PenWidth * 12f, 120f, 1200f);
+    private float GetStampMaxDimension() => Math.Clamp(120f + PenWidth * 4f, 120f, 1600f);
 
-    private float GetEmojiPixelSize() => Math.Clamp(28f + PenWidth * 3.5f, 32f, 360f);
+    private float GetEmojiPixelSize() => Math.Clamp(32f + PenWidth * 1.4f, 32f, 520f);
 
     private static SKSize ScaleKeepingAspect(float srcW, float srcH, float maxDim)
     {

@@ -24,6 +24,8 @@ public partial class SettingsWindow : Window
         ("toggle_mode", "Draw / Cursor Mode:"),
         ("cycle_shape", "Cycle Shapes / Text:"),
         ("toggle_dock_hide", "Hide / Show Dock Only:"),
+        ("size_down", "Decrease Size:"),
+        ("size_up", "Increase Size:"),
         ("undo_stroke", "Undo Last Stroke:"),
         ("clear_canvas", "Clear Screen:"),
         ("toggle_hide", "Hide / Show Ink Only:"),
@@ -120,8 +122,21 @@ public partial class SettingsWindow : Window
         _hotkeys.IsCapturingNextKey = true;
 
         var btn = _bindButtons[actionKey];
-        btn.Content = "Press any key...";
+        btn.Content = "Press key / scroll...";
         btn.Background = SolidColorBrush.Parse("#D97706");
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        if (_listeningAction != null && Math.Abs(e.Delta.Y) > 0.01)
+        {
+            string wheelName = e.Delta.Y > 0 ? "wheel up" : "wheel down";
+            _hotkeys.IsCapturingNextKey = false;
+            OnHotkeyCaptured(wheelName);
+            e.Handled = true;
+            return;
+        }
+        base.OnPointerWheelChanged(e);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -165,6 +180,10 @@ public partial class SettingsWindow : Window
         Key.PageDown => "page down",
         Key.Escape => "esc",
         Key.Space => "space",
+        Key.OemOpenBrackets => "[",
+        Key.OemCloseBrackets => "]",
+        Key.OemMinus or Key.Subtract => "-",
+        Key.OemPlus or Key.Add => "=",
         >= Key.F1 and <= Key.F12 => key.ToString().ToLowerInvariant(),
         >= Key.A and <= Key.Z => key.ToString().ToLowerInvariant(),
         >= Key.D0 and <= Key.D9 => ((char)('0' + (key - Key.D0))).ToString(),
